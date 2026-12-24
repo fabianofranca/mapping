@@ -21,7 +21,7 @@ import {
   rgbOf,
   rgbaOf,
 } from '../../src/model/design/audit/colorMath';
-import { notesCatalog } from './notesFixtures';
+import { NOTE_LOOKS, notesCatalog } from './notesFixtures';
 
 const FIXTURES = join(__dirname, 'fixtures');
 
@@ -46,7 +46,8 @@ const EMPTY = {
   rows: null,
   details: null,
   links: null,
-  card: null,
+  noteType: null,
+  theme: null,
   color: null,
   accent: null,
   icon: null,
@@ -118,19 +119,19 @@ function visit(root: SceneNode): Visit[] {
 const named = (root: SceneNode, name: string) =>
   visit(root).filter((v) => v.node.name === name);
 
-describe('notes library version 13', () => {
+describe('notes library version 14', () => {
   it('the package is valid at the new version, with the icon set and twelve files', () => {
     const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
     const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
-    expect(current.version).toBe(13);
-    expect(current.formatVersion).toBe(41);
+    expect(current.version).toBe(14);
+    expect(current.formatVersion).toBe(48);
     expect(current.icons).toBe('icons.json');
     expect(NOTES_FILES.size).toBe(12);
   });
 
-  it('the note offers Card, Color, Accent, Icon and Links, with a "Look" group and a dashed arrow', () => {
+  it('the note offers Type, Theme, Color, Accent, Icon and Links, with a "Look" group and a dashed arrow', () => {
     expect(noteType.fields.map((f) => f.key)).toEqual([
       'title',
       'tags',
@@ -138,7 +139,8 @@ describe('notes library version 13', () => {
       'rows',
       'details',
       'links',
-      'card',
+      'noteType',
+      'theme',
       'color',
       'accent',
       'icon',
@@ -147,10 +149,15 @@ describe('notes library version 13', () => {
       'height',
     ]);
     const field = (key: string) => noteType.fields.find((f) => f.key === key)!;
-    expect(field('card')).toMatchObject({
+    expect(field('noteType')).toMatchObject({
       type: 'enum',
-      label: 'Card',
-      options: ['sticky', 'light', 'dark', 'compact'],
+      label: 'Type',
+      options: ['sticky', 'card', 'compact card'],
+    });
+    expect(field('theme')).toMatchObject({
+      type: 'enum',
+      label: 'Theme',
+      options: ['light', 'dark', 'system'],
     });
     expect(field('accent')).toMatchObject({ type: 'color', label: 'Accent' });
     expect(field('icon')).toMatchObject({ type: 'icon', label: 'Icon' });
@@ -160,7 +167,7 @@ describe('notes library version 13', () => {
       { key: 'address', type: 'string', required: true },
     ]);
     expect(noteType.fieldGroups?.map((g) => g.name)).toEqual(['Look']);
-    for (const key of ['card', 'color', 'accent', 'icon']) {
+    for (const key of ['noteType', 'theme', 'color', 'accent', 'icon']) {
       expect(field(key).group, key).toBe('look');
     }
     expect(noteType.arrows).toEqual({ line: 'dashed', end: 'dot' });
@@ -212,7 +219,7 @@ describe('notes library version 13', () => {
     const box = { x: 0, y: 0, width: 240, height: 200 };
     const before = instantiate(
       parsed.component,
-      { ...EMPTY, ...oldValues } as never,
+      { ...EMPTY, card: null, ...oldValues } as never,
       box,
       {
         measure: approximateMeasurer,
@@ -273,7 +280,11 @@ describe('the four looks', () => {
   it.each(['sticky', 'light', 'dark'] as const)(
     '%s draws and fits at the default size 240 × 120 with a title and a text',
     (card) => {
-      const drawn = draw({ title: 'Title', text: 'Write your comment here.', card });
+      const drawn = draw({
+        title: 'Title',
+        text: 'Write your comment here.',
+        ...NOTE_LOOKS[card],
+      });
       expect(drawn.warnings).toEqual([]);
     },
   );
@@ -282,7 +293,7 @@ describe('the four looks', () => {
     '%s fits every part at 280 × 260 with the chip, rows and links',
     (card) => {
       const drawn = draw(
-        { ...parts, card },
+        { ...parts, ...NOTE_LOOKS[card] },
         { x: 0, y: 0, width: 280, height: 260 },
         { name: 'Event' },
       );
@@ -292,7 +303,7 @@ describe('the four looks', () => {
 
   it('compact draws only the chip and the title, on one line, at about 40 high', () => {
     const drawn = draw(
-      { ...parts, card: 'compact' },
+      { ...parts, ...NOTE_LOOKS.compact },
       { x: 0, y: 0, width: 240, height: 40 },
       { name: 'Event' },
     );
@@ -309,21 +320,28 @@ describe('the four looks', () => {
   it('compact is always 40 high, whatever the Height field says; the others follow it', () => {
     const height = (values: Record<string, unknown>) =>
       resolveSizing(component, { ...EMPTY, ...values } as never).height.spec;
-    expect(height({ card: 'compact', height: 200 })).toBe(40);
-    expect(height({ card: 'compact' })).toBe(40);
-    expect(height({ card: 'light', height: 200 })).toBe(200);
+    expect(height({ ...NOTE_LOOKS.compact, height: 200 })).toBe(40);
+    expect(height({ ...NOTE_LOOKS.compact })).toBe(40);
+    expect(height({ ...NOTE_LOOKS.light, height: 200 })).toBe(200);
     expect(height({})).toBe(120);
     // Only the other looks resize by the Height field (the compact card has no vertical handles).
-    const fields = (card: string) =>
-      resolveSizingFields(component, { ...EMPTY, card, height: 200 } as never);
+    const fields = (look: 'light' | 'compact') =>
+      resolveSizingFields(component, {
+        ...EMPTY,
+        ...NOTE_LOOKS[look],
+        height: 200,
+      } as never);
     expect(fields('compact').height).toBeUndefined();
     expect(fields('light').height).toBe('height');
   });
 
   it('light and dark draw the accent stripe; sticky does not', () => {
-    for (const card of ['light', 'dark', 'compact']) {
+    for (const card of ['light', 'dark', 'compact'] as const) {
       expect(
-        named(draw({ title: 'T', card, accent: '#7C3AED' }).root, 'stripe'),
+        named(
+          draw({ title: 'T', ...NOTE_LOOKS[card], accent: '#7C3AED' }).root,
+          'stripe',
+        ),
         card,
       ).toHaveLength(1);
     }
@@ -386,9 +404,11 @@ function linkRows(drawn: ReturnType<typeof draw>) {
 }
 
 describe('a link row draws as a link exactly when it opens (decision 12 of #4134)', () => {
-  const plain = linkRows(draw({ card: 'light', links: [link('x', 'plain text')] }))[0]!;
+  const plain = linkRows(
+    draw({ ...NOTE_LOOKS.light, links: [link('x', 'plain text')] }),
+  )[0]!;
   const linked = linkRows(
-    draw({ card: 'light', links: [link('x', 'https://example.com')] }),
+    draw({ ...NOTE_LOOKS.light, links: [link('x', 'https://example.com')] }),
   )[0]!;
 
   it('the link and the key colors differ, so the cases below tell them apart', () => {
@@ -399,7 +419,10 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
   });
 
   it('a trailing space: the link icon and color, one link box with the trimmed address, no message', () => {
-    const drawn = draw({ card: 'light', links: [link('', 'https://example.com ')] });
+    const drawn = draw({
+      ...NOTE_LOOKS.light,
+      links: [link('', 'https://example.com ')],
+    });
     const [rowOfDrawn] = linkRows(drawn);
     expect(rowOfDrawn).toEqual(linked);
     expect(drawn.links?.map((l) => l.href)).toEqual(['https://example.com']);
@@ -409,7 +432,7 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
   it.each(['https://', 'https://exa mple.com'])(
     '%s: the link icon and the key color, no link box and no message',
     (address) => {
-      const drawn = draw({ card: 'light', links: [link('', address)] });
+      const drawn = draw({ ...NOTE_LOOKS.light, links: [link('', address)] });
       expect(linkRows(drawn)[0]).toEqual({ ...plain, icon: 'link' });
       expect(drawn.links ?? []).toEqual([]);
       expect(drawn.warnings).toEqual([]);
@@ -417,7 +440,10 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
   );
 
   it('a leading space on a mapping:// address: the mapping icon, the link color and one link box', () => {
-    const drawn = draw({ card: 'light', links: [link('', ' mapping://p/m/aaaaaaaa')] });
+    const drawn = draw({
+      ...NOTE_LOOKS.light,
+      links: [link('', ' mapping://p/m/aaaaaaaa')],
+    });
     const [r] = linkRows(drawn);
     expect(r?.icon).toBe('mapping');
     expect(r?.iconColor).toBe(linked.iconColor);
@@ -428,7 +454,7 @@ describe('a link row draws as a link exactly when it opens (decision 12 of #4134
 
   it('the rows of today draw as before', () => {
     const drawn = draw({
-      card: 'light',
+      ...NOTE_LOOKS.light,
       links: [
         link('', 'https://example.com'),
         link('', 'mapping://p/m/aaaaaaaa'),
@@ -465,19 +491,19 @@ describe("the note's table (RN6)", () => {
     return fill?.type === 'solid' ? fill.color.toLowerCase() : undefined;
   };
 
-  it('rows are a custom-columns table with sections; Type and Required are annotation columns now (version 13)', () => {
+  it('rows are a custom-columns table with sections; Type and Required are annotation columns now (version 14)', () => {
     const rows = noteType.fields.find((f) => f.key === 'rows')!;
     expect(rows).toMatchObject({ customColumns: true, sections: true });
     expect(rows.type === 'table' && rows.columns).toMatchObject([
       { key: 'key' },
       { key: 'value' },
     ]);
-    expect(current.version).toBe(13);
+    expect(current.version).toBe(14);
   });
 
   it('a row whose key starts with "## " is a section: the key without the prefix, in bold, over the full width', () => {
-    const drawn = draw({ card: 'light', rows: REQUEST }, BOX);
-    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    const drawn = draw({ ...NOTE_LOOKS.light, rows: REQUEST }, BOX);
+    expect(textOf(drawn.root, 'section')).toEqual(['REQUEST']);
     const [section] = named(drawn.root, 'section');
     expect((section!.node as TextNode).style.fontWeight).toBeGreaterThanOrEqual(700);
     // The section is not a data row: four keys and four values, none of them "## Request".
@@ -487,16 +513,19 @@ describe("the note's table (RN6)", () => {
   });
 
   it('the footer counts the data rows, not the sections', () => {
-    expect(textOf(draw({ card: 'light', rows: REQUEST }, BOX).root, 'count')).toEqual([
-      '4 rows',
-    ]);
     expect(
-      textOf(draw({ card: 'dark', rows: [row('a', '1')] }, BOX).root, 'count'),
+      textOf(draw({ ...NOTE_LOOKS.light, rows: REQUEST }, BOX).root, 'count'),
+    ).toEqual(['4 rows']);
+    expect(
+      textOf(draw({ ...NOTE_LOOKS.dark, rows: [row('a', '1')] }, BOX).root, 'count'),
     ).toEqual(['1 row']);
     expect(
       textOf(
         draw(
-          { card: 'light', rows: [row('## A', ''), row('x', '1'), row('## B', '')] },
+          {
+            ...NOTE_LOOKS.light,
+            rows: [row('## A', ''), row('x', '1'), row('## B', '')],
+          },
           BOX,
         ).root,
         'count',
@@ -509,7 +538,7 @@ describe("the note's table (RN6)", () => {
     (card) => {
       const drawn = draw(
         {
-          card,
+          ...NOTE_LOOKS[card],
           rows: [
             row('v', '{userId}'),
             row('n', '3'),
@@ -523,7 +552,9 @@ describe("the note's table (RN6)", () => {
       const inks = named(drawn.root, 'value').map(inkOf);
       expect(new Set(inks).size).toBe(5);
       // The prose value has the ink of the card's own text (the same as the title would have).
-      const ink = inkOf(named(draw({ card, title: 'T' }, BOX).root, 'title')[0]!);
+      const ink = inkOf(
+        named(draw({ ...NOTE_LOOKS[card], title: 'T' }, BOX).root, 'title')[0]!,
+      );
       expect(inks[4]).toBe(ink);
     },
   );
@@ -531,16 +562,17 @@ describe("the note's table (RN6)", () => {
   it('light and dark alternate the row fills; sticky does not fill rows', () => {
     const rows = [row('a', '1'), row('b', '2'), row('c', '3')];
     for (const card of ['light', 'dark'] as const) {
-      const fills = named(draw({ card, rows }, BOX).root, 'row').map((v) =>
-        v.node.fills.some(
-          (paint) => paint.type === 'solid' && paint.color !== 'transparent',
-        )
-          ? 'filled'
-          : 'plain',
+      const fills = named(draw({ ...NOTE_LOOKS[card], rows }, BOX).root, 'row').map(
+        (v) =>
+          v.node.fills.some(
+            (paint) => paint.type === 'solid' && paint.color !== 'transparent',
+          )
+            ? 'filled'
+            : 'plain',
       );
       expect(fills, card).toEqual(['plain', 'filled', 'plain']);
     }
-    for (const v of named(draw({ card: 'sticky', rows }, BOX).root, 'row')) {
+    for (const v of named(draw({ ...NOTE_LOOKS.sticky, rows }, BOX).root, 'row')) {
       expect(v.node.fills).toEqual([]);
     }
   });
@@ -548,33 +580,35 @@ describe("the note's table (RN6)", () => {
   it('the text after rows is a footnote with the info icon on a card, plain text on the sticky', () => {
     const values = { rows: [row('a', '1')], details: 'Source: pricing.' };
     for (const card of ['light', 'dark'] as const) {
-      const drawn = draw({ card, ...values }, BOX);
+      const drawn = draw({ ...NOTE_LOOKS[card], ...values }, BOX);
       expect(named(drawn.root, 'info'), card).toHaveLength(1);
       expect(textOf(drawn.root, 'text-after')).toEqual(['Source: pricing.']);
     }
-    const sticky = draw({ card: 'sticky', ...values }, BOX);
+    const sticky = draw({ ...NOTE_LOOKS.sticky, ...values }, BOX);
     expect(named(sticky.root, 'info')).toEqual([]);
     expect(textOf(sticky.root, 'text-after')).toEqual(['Source: pricing.']);
     // A card with no rows keeps the text after as plain text too.
-    expect(named(draw({ card: 'light', details: 'Source.' }, BOX).root, 'info')).toEqual(
-      [],
-    );
+    expect(
+      named(draw({ ...NOTE_LOOKS.light, details: 'Source.' }, BOX).root, 'info'),
+    ).toEqual([]);
   });
 
   it('the sticky draws dotted leaders between key and value, with no header and no count', () => {
-    const drawn = draw({ card: 'sticky', rows: REQUEST }, BOX);
+    const drawn = draw({ ...NOTE_LOOKS.sticky, rows: REQUEST }, BOX);
     expect(named(drawn.root, 'leader')).toHaveLength(4);
     for (const gone of ['head-key', 'head-value', 'count']) {
       expect(named(drawn.root, gone), gone).toEqual([]);
     }
-    expect(textOf(drawn.root, 'section')).toEqual(['Request']);
+    expect(textOf(drawn.root, 'section')).toEqual(['REQUEST']);
     expect(drawn.warnings).toEqual([]);
   });
 
   it('the cards have no leaders, and the compact card has no table at all', () => {
-    expect(named(draw({ card: 'light', rows: REQUEST }, BOX).root, 'leader')).toEqual([]);
+    expect(
+      named(draw({ ...NOTE_LOOKS.light, rows: REQUEST }, BOX).root, 'leader'),
+    ).toEqual([]);
     const compact = draw(
-      { card: 'compact', rows: REQUEST, title: 'T' },
+      { ...NOTE_LOOKS.compact, rows: REQUEST, title: 'T' },
       { x: 0, y: 0, width: 240, height: 40 },
     );
     for (const gone of ['key', 'value', 'section', 'head-key', 'count', 'leader']) {
@@ -588,16 +622,16 @@ describe("the note's table (RN6)", () => {
         named(draw({ title: 'checkout', ...values }, BOX).root, 'title')[0]!
           .node as TextNode
       ).style.fontFamily;
-    expect(mono({ card: 'light', rows: [row('a', '1')] })).toMatch(/mono/i);
-    expect(mono({ card: 'light' })).not.toMatch(/mono/i);
-    expect(mono({ card: 'sticky', rows: [row('a', '1')] })).not.toMatch(/mono/i);
-    expect(mono({ card: 'compact', rows: [row('a', '1')] })).not.toMatch(/mono/i);
+    expect(mono({ ...NOTE_LOOKS.light, rows: [row('a', '1')] })).toMatch(/mono/i);
+    expect(mono({ ...NOTE_LOOKS.light })).not.toMatch(/mono/i);
+    expect(mono({ ...NOTE_LOOKS.sticky, rows: [row('a', '1')] })).not.toMatch(/mono/i);
+    expect(mono({ ...NOTE_LOOKS.compact, rows: [row('a', '1')] })).not.toMatch(/mono/i);
   });
 
   it('a Type or Required left on a section row does not turn the column on', () => {
     const drawn = draw(
       {
-        card: 'light',
+        ...NOTE_LOOKS.light,
         rows: [trow('## Request', '', 'x', 'yes'), trow('userId', '{userId}')],
       },
       BOX,
@@ -607,14 +641,14 @@ describe("the note's table (RN6)", () => {
   });
 
   it('a section row is never filled, and the sticky wraps a long value inside its row', () => {
-    const light = draw({ card: 'light', rows: REQUEST }, BOX);
+    const light = draw({ ...NOTE_LOOKS.light, rows: REQUEST }, BOX);
     const [section] = named(light.root, 'row').filter(
       (v) => named(v.node, 'section').length > 0,
     );
     expect(section?.node.fills).toEqual([{ type: 'solid', color: 'transparent' }]);
 
     const long = 'a value that runs on and on about nothing in particular, twice over';
-    const sticky = draw({ card: 'sticky', rows: [row('k', long)] });
+    const sticky = draw({ ...NOTE_LOOKS.sticky, rows: [row('k', long)] });
     expect(sticky.warnings).toEqual([]);
     const [value] = named(sticky.root, 'value');
     expect(value!.node.width).toBeLessThan(216);
@@ -636,13 +670,13 @@ describe('contrast (decision 19)', () => {
   const cases: [string, Record<string, unknown>, number][] = [
     ...COLORS.map((color): [string, Record<string, unknown>, number] => [
       `sticky ${color}`,
-      { card: 'sticky', color },
+      { ...NOTE_LOOKS.sticky, color },
       20,
     ]),
-    ['light', { card: 'light' }, 24],
-    ['dark', { card: 'dark' }, 24],
+    ['light', { ...NOTE_LOOKS.light }, 24],
+    ['dark', { ...NOTE_LOOKS.dark }, 24],
     // The compact card draws only the chip's name and the title.
-    ['compact', { card: 'compact' }, 2],
+    ['compact', { ...NOTE_LOOKS.compact }, 2],
   ];
 
   it.each(cases)('%s: every ink passes 4.5:1 on its fill', (_name, look, least) => {

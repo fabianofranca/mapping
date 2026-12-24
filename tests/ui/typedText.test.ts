@@ -6,7 +6,7 @@ import {
   type Project,
 } from '../../src/model';
 import { locale } from '../../src/store/settings';
-import { parseNumberInput } from '../../src/ui/FieldEditors';
+import { parseNumberInput } from '../../src/ui/parseNumberInput';
 import {
   annotationDisplayName,
   annotationSourceLabel,

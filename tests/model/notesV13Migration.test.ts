@@ -1,6 +1,7 @@
 // Notes library v13 (stage #5100, D1; decisions 34 and 35): a notes 12 project updates on opening. `textAfter` becomes
 // `details`, each color name its hex, Type and Required become annotation columns of `rows` (`required` as booleans),
-// the "## " rows become section rows and the styles are rewritten the same way; nothing is lost.
+// the "## " rows become section rows and the styles are rewritten the same way; nothing is lost. Notes 14 (stage #5789,
+// decisions 5 and 22) splits the `card` look into `noteType` (label Type) and `theme`.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +11,7 @@ import {
   addTypedAnnotation,
   applySpecialization,
   createMarking,
+  createStyle,
   missingMigrations,
   parseSpecText,
   setFieldValue,
@@ -20,6 +22,7 @@ import {
   type Spec,
 } from '../../src/model';
 import { emptyProject } from './fixtures';
+import { frozenNotesSpec } from './notesFixtures';
 
 function load(text: string): Spec {
   const parsed = parseSpecText(text);
@@ -31,6 +34,10 @@ const current = load(NOTES_FILES.get(NOTES_SPEC_FILE) ?? '');
 const v12 = load(
   readFileSync(join(__dirname, 'fixtures', 'notes-v12.spec.json'), 'utf8'),
 );
+
+const frozen = (name: string) =>
+  load(readFileSync(join(__dirname, 'fixtures', name), 'utf8'));
+const v13 = frozen('notes-v13.spec.json');
 
 const COLORS: readonly (readonly [string, string])[] = [
   ['yellow', '#FFF1A8'],
@@ -81,13 +88,14 @@ function noteProject(): Project {
   return p;
 }
 
-describe('the notes library v13', () => {
-  it('is version 13 and has no missing migration from version 12 (nor from 10 and 11)', () => {
-    expect(current.version).toBe(13);
-    expect(current.formatVersion).toBe(41);
+describe('the notes library v14', () => {
+  it('is version 14 and has no missing migration from version 12 (nor from 10 and 11)', () => {
+    expect(current.version).toBe(14);
+    expect(current.formatVersion).toBe(48);
     for (const v of [10, 11, 12])
       expect(missingMigrations({ ...v12, version: v }, current)).toEqual([]);
     expect(missingMigrations(v12, current)).toEqual([]);
+    expect(missingMigrations(v13, current)).toEqual([]);
   });
 
   it('carries one entry from each of 10, 11 and 12 with the four steps of decision 35', () => {
@@ -136,13 +144,14 @@ describe('the notes library v13', () => {
       default: '#FFF1A8',
       swatches: COLORS.map(([, hex]) => hex),
     });
-    expect(field('card')).toMatchObject({ default: 'sticky' });
-    expect(field('color').visibleWhen).toEqual({ card: 'sticky' });
+    expect(field('noteType')).toMatchObject({ default: 'sticky' });
+    expect(field('theme')).toMatchObject({ default: 'system' });
+    expect(field('color').visibleWhen).toEqual({ noteType: 'sticky' });
     expect(field('accent').visibleWhen).toEqual({
-      $any: [{ card: ['light', 'dark', 'compact'] }, { $style: true }],
+      $any: [{ noteType: ['card', 'compact card'] }, { $style: true }],
     });
     expect(field('icon').visibleWhen).toEqual({ $style: true });
-    expect(field('author').visibleWhen).toEqual({ card: ['sticky', 'light', 'dark'] });
+    expect(field('author').visibleWhen).toEqual({ noteType: ['sticky', 'card'] });
   });
 });
 
@@ -159,7 +168,7 @@ describe('updating a notes 12 project to notes 13', () => {
 
   it('moves textAfter to details and each color name to its hex, losing nothing', () => {
     const after = updateSpecialization(before, current, { newId: () => 'X' });
-    expect(after.specializations[0]).toMatchObject({ id: NOTES_ID, version: 13 });
+    expect(after.specializations[0]).toMatchObject({ id: NOTES_ID, version: 14 });
     COLORS.forEach(([name, hex], i) => {
       const values = after.annotations.find((a) => a.id === `A${i}`)!.values!;
       expect(values.title).toBe(`Note ${name}`);
@@ -189,5 +198,103 @@ describe('updating a notes 12 project to notes 13', () => {
     const a1 = after.annotations.find((a) => a.id === 'A1')!;
     expect(a1.columns?.rows).toBeUndefined();
     expect(a1.values?.rows).toEqual([{ _id: 'P1', key: 'plan', value: 'free' }]);
+  });
+});
+
+// Decision 5: what each old look becomes.
+const LOOKS: readonly (readonly [string, string, string])[] = [
+  ['sticky', 'sticky', 'system'],
+  ['light', 'card', 'light'],
+  ['dark', 'card', 'dark'],
+  ['compact', 'compact card', 'light'],
+];
+
+/** A project at `spec` with one note per look (A0 to A3), an empty Card (A4) and one type style per look. */
+function lookProject(spec: Spec): Project {
+  let p = applySpecialization(emptyProject(), spec, { newId: () => 'LN' });
+  const cards = [...LOOKS.map(([card]) => card), ''];
+  cards.forEach((card, i) => {
+    const id = `A${i}`;
+    p = createMarking(p, {
+      id: `M${i}`,
+      containerId: null,
+      rect: { x: i * 260, y: 0, width: 240, height: 120 },
+      floating: true,
+    });
+    p = addTypedAnnotation(p, {
+      id,
+      markingId: `M${i}`,
+      layerId: 'LN',
+      type: { specId: NOTES_ID, typeId: 'note' },
+    });
+    p = setFieldValue(p, id, 'card', card === '' ? null : card);
+  });
+  LOOKS.forEach(([card], i) => {
+    p = createStyle(p, {
+      id: `S${i}`,
+      type: { specId: NOTES_ID, typeId: 'note' },
+      name: `Look ${card}`,
+      values: { card },
+    });
+  });
+  return p;
+}
+
+const update = (p: Project) => updateSpecialization(p, current, { newId: () => 'X' });
+const looks = (p: Project) => ({
+  annotations: p.annotations.map((a) => [a.id, a.values?.noteType, a.values?.theme]),
+  styles: (p.styles ?? []).map((s) => [s.id, s.values.noteType, s.values.theme]),
+});
+
+describe('updating a notes 13 project to notes 14', () => {
+  const before = lookProject(v13);
+
+  it('has no missing migration and no loss', () => {
+    const impact = specializationUpdateImpact(before, current);
+    expect(impact.missingMigrations).toEqual([]);
+    expect(impact.losses).toEqual([]);
+  });
+
+  it('converts the four looks in annotations and type styles', () => {
+    const after = update(before);
+    LOOKS.forEach(([, type, theme], i) => {
+      const values = after.annotations.find((a) => a.id === `A${i}`)!.values!;
+      expect([values.noteType, values.theme]).toEqual([type, theme]);
+      expect(values).not.toHaveProperty('card');
+      const style = after.styles!.find((s) => s.id === `S${i}`)!;
+      expect(style.values).toEqual({ noteType: type, theme });
+    });
+  });
+
+  it('keeps an empty Card empty in both fields', () => {
+    const values = update(before).annotations.find((a) => a.id === 'A4')!.values!;
+    expect(values.noteType ?? null).toBeNull();
+    expect(values.theme ?? null).toBeNull();
+  });
+
+  it.each([
+    ['notas-v4', () => frozenNotesSpec(4)],
+    ['notes-v8', () => frozen('notes-v8.spec.json')],
+    ['notes 11', () => ({ ...v12, version: 11 })],
+    ['notes-v12', () => v12],
+  ])('from %s the result is the same as going through 13', (_name, spec) => {
+    const start = applySpecialization(emptyProject(), spec(), { newId: () => 'LN' });
+    let p = createMarking(start, {
+      id: 'M1',
+      containerId: null,
+      rect: { x: 0, y: 0, width: 240, height: 120 },
+      floating: true,
+    });
+    const typeId = spec().layers[0]!.annotationTypes[0]!.id;
+    p = addTypedAnnotation(p, {
+      id: 'A1',
+      markingId: 'M1',
+      layerId: 'LN',
+      type: { specId: NOTES_ID, typeId },
+    });
+    if (spec().layers[0]!.annotationTypes[0]!.fields.some((f) => f.key === 'card'))
+      p = setFieldValue(p, 'A1', 'card', 'compact');
+    const through = updateSpecialization(p, v13, { newId: () => 'X' });
+    expect(looks(update(p))).toEqual(looks(update(through)));
   });
 });

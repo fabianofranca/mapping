@@ -56,7 +56,7 @@ afterAll(async () => {
 
 async function newProject(): Promise<{ name: string; dir: string }> {
   const name = `fundo-${++counter}`;
-  ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
+  ok(await mcp.call('create_project', { path: `projetos/${name}`, name, notes: false }));
   const dir = join(root, 'projetos', name);
   const applied = await propose(mcp, name, [
     { op: 'apply_specialization', file: 'fontes/theme.json' },
@@ -218,7 +218,9 @@ describe('add_container and update_container with a token', () => {
 
   it('a token with no applied specialization lists no color tokens', async () => {
     const name = `fundo-sem-${++counter}`;
-    ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
+    ok(
+      await mcp.call('create_project', { path: `projetos/${name}`, name, notes: false }),
+    );
     const planned = await plan(name, [box({ $token: 'surface' })]);
     expect(planned.errors[0]).toMatchObject({
       code: 'invalid-arguments',
@@ -351,7 +353,9 @@ describe('get_specialization: the preset background', () => {
     };
     writeFileSync(join(root, 'fontes', 'preset.json'), JSON.stringify(withPreset));
     const name = `fundo-${++counter}`;
-    ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
+    ok(
+      await mcp.call('create_project', { path: `projetos/${name}`, name, notes: false }),
+    );
     const dir = join(root, 'projetos', name);
     const applied = await propose(mcp, name, [
       { op: 'apply_specialization', file: 'fontes/preset.json' },

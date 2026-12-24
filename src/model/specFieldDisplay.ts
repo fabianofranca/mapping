@@ -6,7 +6,7 @@ import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
 // resolver (`fieldDisplay`) live here; the keys change only what Details shows, so they are outside
 // the version contract. From `formatVersion` 35 an inner field of an `object` takes `visibleWhen` too (it reads
 // its siblings in the same object); the pending items, the code hints (`codeBlueprint.ts`) and the free version of
-// the values (`typed.ts`) read it through `shownAt` / `conditionHolds` (the drawing and the MCP reads of the raw
+// the values (`typed.ts`) read it through `shownAt` / `fieldShows` (the drawing and the MCP reads of the raw
 // values still do not).
 // From `SPEC_FIELD_RESOURCES_FORMAT_VERSION` (stage #5100, B1, decision 4) a `visibleWhen` of a top-level field or of a
 // group also takes `$any` (a list of conditions, any of which holds) and `$style` (whether the annotation has a project
@@ -409,13 +409,15 @@ export interface FieldDisplay<F extends DisplayFieldLike = DisplayFieldLike> {
 /**
  * Whether a condition holds. It reads the stored value; absent or `null` reads the `default` of the
  * cited field, and with none it matches nothing. A list means any of its values; several keys, all. `$style` holds
- * when `hasStyle` is what it says, `$any` when any of its conditions holds.
+ * when `hasStyle` is what it says, `$any` when any of its conditions holds. A key in `met` is read as met (the
+ * conditions inside a circle whose fields would all be hidden).
  */
 function holds(
   when: SpecVisibleWhen | undefined,
   values: Readonly<Record<string, unknown>>,
   byKey: ReadonlyMap<string, DisplayFieldLike>,
   hasStyle: boolean,
+  met: ReadonlySet<string> = NONE,
 ): boolean {
   if (when === undefined) return true;
   return Object.entries(when).every(([key, wanted]) => {
@@ -424,10 +426,11 @@ function holds(
       return (
         Array.isArray(wanted) &&
         (wanted as readonly SpecVisibleWhen[]).some((item) =>
-          holds(item, values, byKey, hasStyle),
+          holds(item, values, byKey, hasStyle, met),
         )
       );
     }
+    if (met.has(key)) return true;
     const stored = values[key] ?? byKey.get(key)?.default;
     if (stored === undefined || stored === null) return false;
     const list: readonly unknown[] = Array.isArray(wanted) ? wanted : [wanted];
@@ -435,17 +438,117 @@ function holds(
   });
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
+/** The keys a condition cites (`$any` items included; `$style` is no field). */
+function citedKeys(when: SpecVisibleWhen | undefined): string[] {
+  if (when === undefined) return [];
+  return Object.entries(when).flatMap(([key, wanted]) => {
+    if (key === '$style') return [];
+    if (key === '$any') return (wanted as readonly SpecVisibleWhen[]).flatMap(citedKeys);
+    return [key];
+  });
+}
+
+/** For each key, the keys that its conditions (own and group's) cite among the fields. */
+function citations(
+  fields: readonly DisplayFieldLike[],
+  groups: ReadonlyMap<string, SpecFieldGroup>,
+): Map<string, readonly string[]> {
+  const byKey = firstByKey(fields);
+  const out = new Map<string, readonly string[]>();
+  for (const [key, field] of byKey) {
+    const group = field.group === undefined ? undefined : groups.get(field.group);
+    const cited = [...citedKeys(field.visibleWhen), ...citedKeys(group?.visibleWhen)];
+    out.set(
+      key,
+      cited.filter((k) => byKey.has(k)),
+    );
+  }
+  return out;
+}
+
+/** The keys reached from `start` through the citations, `start` itself only if something leads back to it. */
+function reachable(
+  start: string,
+  cites: ReadonlyMap<string, readonly string[]>,
+): Set<string> {
+  const seen = new Set<string>();
+  const pending = [...(cites.get(start) ?? [])];
+  while (pending.length > 0) {
+    const key = pending.pop()!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pending.push(...(cites.get(key) ?? []));
+  }
+  return seen;
+}
+
+function findCircles(
+  fields: readonly DisplayFieldLike[],
+  groups: ReadonlyMap<string, SpecFieldGroup>,
+): Map<string, ReadonlySet<string>> {
+  const cites = citations(fields, groups);
+  const reach = new Map([...cites.keys()].map((k) => [k, reachable(k, cites)]));
+  const out = new Map<string, ReadonlySet<string>>();
+  for (const key of cites.keys()) {
+    if (out.has(key)) continue;
+    const tied = [...cites.keys()].filter(
+      (other) => reach.get(key)!.has(other) && reach.get(other)!.has(key),
+    );
+    if (tied.length < 2) continue;
+    const circle = new Set(tied);
+    for (const k of tied) out.set(k, circle);
+  }
+  return out;
+}
+
+const circlesCache = new WeakMap<
+  readonly DisplayFieldLike[],
+  { groups: unknown; circles: ReadonlyMap<string, ReadonlySet<string>> }
+>();
+
 /**
- * Whether a `visibleWhen` holds over the values of one object (or of the top level), each cited sibling falling back
- * to its `default`. The pending items read it for the subfields of an object (decision 10 of #4557).
+ * The circles of the fields of one object (or of the top level), by key: fields whose conditions lead back to them
+ * through the others, two or more. Computed once per type.
  */
-export function conditionHolds(
-  when: SpecVisibleWhen | undefined,
+export function conditionCircles(
+  fields: readonly DisplayFieldLike[],
+  fieldGroups?: readonly SpecFieldGroup[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const cached = circlesCache.get(fields);
+  if (cached && cached.groups === fieldGroups) return cached.circles;
+  const circles = findCircles(fields, firstById(fieldGroups ?? []));
+  circlesCache.set(fields, { groups: fieldGroups, circles });
+  return circles;
+}
+
+/**
+ * Whether a field shows among its siblings (the fields of the object it is in, or of the top level), by its own
+ * condition and its group's. A field of a circle whose fields would all be hidden reads the conditions between them
+ * as met (decision 42 of #5789), so no set of fields can hide each other for good.
+ */
+export function fieldShows(
+  field: DisplayFieldLike,
   values: Readonly<Record<string, unknown>>,
   siblings: readonly DisplayFieldLike[],
+  fieldGroups?: readonly SpecFieldGroup[],
   hasStyle = false,
 ): boolean {
-  return holds(when, values, firstByKey(siblings), hasStyle);
+  const byKey = firstByKey(siblings);
+  const groups = firstById(fieldGroups ?? []);
+  const passes = (f: DisplayFieldLike, met: ReadonlySet<string>): boolean => {
+    const group = f.group === undefined ? undefined : groups.get(f.group);
+    return (
+      holds(f.visibleWhen, values, byKey, hasStyle, met) &&
+      holds(group?.visibleWhen, values, byKey, hasStyle, met)
+    );
+  };
+  if (passes(field, NONE)) return true;
+  const circle = conditionCircles(siblings, fieldGroups).get(field.key);
+  if (circle === undefined) return false;
+  if ([...circle].some((key) => passes(byKey.get(key)!, NONE))) return false;
+  return passes(field, circle);
 }
 
 /** Index of the first field of each key. */
@@ -455,30 +558,16 @@ function firstByKey<T extends { key: string }>(fields: readonly T[]): Map<string
   return out;
 }
 
-/** Whether a field shows: kept, or its own condition and its (declared) group's both hold. */
+/** Whether a field shows: kept, or as `fieldShows` says. */
 function shownPredicate<F extends DisplayFieldLike>(
   type: { fields: readonly F[]; fieldGroups?: readonly SpecFieldGroup[] | undefined },
   values: Readonly<Record<string, unknown>>,
   keep: ReadonlySet<string>,
-  groups: ReadonlyMap<string, SpecFieldGroup>,
   hasStyle: boolean,
 ): (field: F) => boolean {
-  const byKey = firstByKey(type.fields);
-  const groupOk = new Map<string, boolean>();
-  const holdsFor = (group: SpecFieldGroup): boolean => {
-    let ok = groupOk.get(group.id);
-    if (ok === undefined) {
-      ok = holds(group.visibleWhen, values, byKey, hasStyle);
-      groupOk.set(group.id, ok);
-    }
-    return ok;
-  };
-  return (field) => {
-    if (keep.has(field.key)) return true;
-    if (!holds(field.visibleWhen, values, byKey, hasStyle)) return false;
-    const group = field.group === undefined ? undefined : groups.get(field.group);
-    return group === undefined || holdsFor(group);
-  };
+  return (field) =>
+    keep.has(field.key) ||
+    fieldShows(field, values, type.fields, type.fieldGroups, hasStyle);
 }
 
 /**
@@ -486,7 +575,7 @@ function shownPredicate<F extends DisplayFieldLike>(
  * the position of its first field with its fields together, a field only while its condition and its
  * group's hold, a group only with a field to show. `keep` lists keys shown even if hidden (a pending
  * item, a review mark) and takes their group along. `hasStyle` is whether the annotation has a project style (`$style`
- * of a condition). Pure: no browser API.
+ * of a condition). `omit` leaves keys out of the list, while the conditions still read them. Pure: no browser API.
  */
 export function fieldDisplay<F extends DisplayFieldLike>(
   type: {
@@ -496,22 +585,24 @@ export function fieldDisplay<F extends DisplayFieldLike>(
   values: Readonly<Record<string, unknown>>,
   keep: ReadonlySet<string>,
   hasStyle = false,
+  omit: ReadonlySet<string> = NONE,
 ): FieldDisplay<F> {
   const groups = firstById(type.fieldGroups ?? []);
-  const shown = shownPredicate(type, values, keep, groups, hasStyle);
+  const shown = shownPredicate(type, values, keep, hasStyle);
   const items: DisplayItem<F>[] = [];
   const placed = new Set<string>();
-  for (const field of type.fields) {
+  const listed = type.fields.filter((f) => !omit.has(f.key));
+  for (const field of listed) {
     const group = field.group === undefined ? undefined : groups.get(field.group);
     if (group === undefined) {
       if (shown(field)) items.push({ kind: 'field', field });
     } else if (!placed.has(group.id)) {
       placed.add(group.id);
-      const inside = type.fields.filter((f) => f.group === group.id && shown(f));
+      const inside = listed.filter((f) => f.group === group.id && shown(f));
       if (inside.length > 0) items.push({ kind: 'group', group, fields: inside });
     }
   }
-  const hidden = type.fields.filter((f) => !shown(f)).map((f) => f.key);
+  const hidden = listed.filter((f) => !shown(f)).map((f) => f.key);
   return { items, hidden };
 }
 
@@ -552,8 +643,7 @@ export function shownAt(
   const [first, ...rest] = path;
   const top = type.fields.find((f) => f.key === first);
   if (top === undefined) return false;
-  const groups = firstById(type.fieldGroups ?? []);
-  if (!shownPredicate(type, values, new Set(), groups, hasStyle)(top)) return false;
+  if (!shownPredicate(type, values, new Set<string>(), hasStyle)(top)) return false;
   return innerShown(top, rest, values[top.key]);
 }
 
@@ -570,6 +660,6 @@ function innerShown(
   const field = siblings.find((f) => f.key === first);
   if (field === undefined) return false;
   const values = asValues(stored);
-  if (!holds(field.visibleWhen, values, firstByKey(siblings), false)) return false;
+  if (!fieldShows(field, values, siblings)) return false;
   return innerShown(field, rest, values[field.key]);
 }

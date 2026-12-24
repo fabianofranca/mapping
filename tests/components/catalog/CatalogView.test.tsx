@@ -769,7 +769,7 @@ describe('playground', () => {
     const { user } = view({ initialTypeId: 'm3-button' });
     await user.clear(widthField());
     await user.type(widthField(), '9999{Enter}');
-    await waitFor(() => expect(widthField().value).toBe('240'));
+    await waitFor(() => expect(widthField().value).toBe('480'));
     expect(within(stage()).queryByText(t('catalog.playground.autoWidth'))).toBeNull();
     await user.clear(widthField());
     await user.type(widthField(), '1{Enter}');

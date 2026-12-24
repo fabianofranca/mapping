@@ -3,7 +3,14 @@ import {
   addBackgroundContainer,
   addTypedAnnotation,
   applySpecialization,
+  buildProposal,
+  proposalFilePath,
+  serializeProposal,
+  setFieldValue,
+  type Project,
+  type Proposal,
   createMarking,
+  createPage,
   parseSpec,
   serialize,
   specFiles,
@@ -68,8 +75,7 @@ const SPEC = {
   ],
 };
 
-/** Project zip: a screen with one avatar annotation. */
-export async function objectsZip(): Promise<Buffer> {
+function objectsProject(): Project {
   const parsed = parseSpec(SPEC);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   let p = projectWithLayer({
@@ -104,9 +110,45 @@ export async function objectsZip(): Promise<Buffer> {
     layerId,
     type: { specId: SPEC_ID, typeId: 'avatar' },
   });
+  return p;
+}
+
+async function objectsFiles(p: Project, proposal?: Proposal): Promise<Buffer> {
   const zip = new JSZip();
   const opts = { date: new Date(NOW), compression: 'DEFLATE' as const };
   zip.file('mapping.json', serialize(p), opts);
   for (const [path, body] of specFiles(p)) zip.file(path, body, opts);
+  if (proposal) {
+    zip.file(proposalFilePath(proposal.id), serializeProposal(proposal), opts);
+  }
   return zip.generateAsync({ type: 'nodebuffer', platform: 'UNIX' });
+}
+
+/** Project zip: a screen with one avatar annotation. */
+export async function objectsZip(): Promise<Buffer> {
+  return objectsFiles(objectsProject());
+}
+
+/** The avatar as a photo, with a proposal that changes only `variant.url`. */
+export async function objectsReviewZip({ conflict = false } = {}): Promise<Buffer> {
+  const variant = { kind: 'photo', url: 'images/avatar.png' };
+  // A second page, so each review row also names its page (the long rows of a conflict).
+  const start = conflict
+    ? createPage(objectsProject(), { id: 'PG2', name: 'Another page' })
+    : objectsProject();
+  const base = setFieldValue(start, 'A1', 'variant', variant);
+  const after = setFieldValue(base, 'A1', 'variant', {
+    ...variant,
+    url: 'images/other.png',
+  });
+  const proposal = buildProposal(base, after, {
+    id: 'other-image',
+    title: 'Other image',
+    createdAt: NOW,
+  });
+  // With a conflict, the project's `url` moved on after the proposal was made.
+  const current = conflict
+    ? setFieldValue(base, 'A1', 'variant', { ...variant, url: 'images/third.png' })
+    : base;
+  return objectsFiles(current, proposal);
 }

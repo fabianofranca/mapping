@@ -109,7 +109,7 @@ function batchFile(ops: unknown[]): string {
 /** A new project with the library applied (the package files copied next to the spec, as the session does). */
 async function projectWith(lib: ScreenLibrary): Promise<{ name: string; dir: string }> {
   const name = `audit-${++counter}`;
-  ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
+  ok(await mcp.call('create_project', { path: `projetos/${name}`, name, notes: false }));
   const proposed = await propose(mcp, name, [
     { op: 'apply_specialization', file: `specializations/${lib.id}` },
   ]);
@@ -452,7 +452,9 @@ describe('audit_container, modes, checks and limit (rich library)', () => {
     writeFileSync(specFile, JSON.stringify(spec, null, 2));
     retargetPatterns(copy, lib.id, 'ui-off');
     const name = `audit-${++counter}`;
-    ok(await mcp.call('create_project', { path: `projetos/${name}`, name }));
+    ok(
+      await mcp.call('create_project', { path: `projetos/${name}`, name, notes: false }),
+    );
     const proposed = await propose(mcp, name, [
       { op: 'apply_specialization', file: 'specializations/ui-off' },
     ]);

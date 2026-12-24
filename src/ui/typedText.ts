@@ -56,6 +56,7 @@ export function displayTexts(): DisplayTexts {
     ...labelTexts(),
     empty: t('typed.empty'),
     rows: (count) => (count === 1 ? t('typed.rowsOne') : t('typed.rowsMany', { count })),
+    yesNo: (value) => t(value ? 'review.value.yes' : 'review.value.no'),
   };
 }
 

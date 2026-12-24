@@ -205,13 +205,13 @@ describe('child layout in the agent docs (specialization 46)', () => {
   });
 });
 
-// Delivery #5493, phase A1: the migration steps that create markings (specialization 48).
-describe('migration steps that create markings in the agent docs (specialization 48)', () => {
+// Delivery #5493, phase A1: the migration steps that create markings (specialization 49).
+describe('migration steps that create markings in the agent docs (specialization 49)', () => {
   const STEPS = ['rows-to-children', 'fields-to-children', 'fields-to-anchor'];
 
   it('the skill teaches the three steps and the version', () => {
     for (const step of STEPS) expect(SKILL).toContain(step);
-    expect(SKILL).toMatch(/^- `formatVersion` 48 /m);
+    expect(SKILL).toMatch(/^- `formatVersion` 49 /m);
     expect(SKILL).toContain('The current format version is 48.');
   });
 
@@ -222,7 +222,7 @@ describe('migration steps that create markings in the agent docs (specialization
 
   it('SPEC-FORMAT.md describes the steps, their table rows and the gate', () => {
     for (const step of STEPS) expect(FORMAT).toContain(`| \`${step}\``);
-    expect(FORMAT).toContain('`only allowed with formatVersion 48`');
-    expect(FORMAT).toContain('- `formatVersion` 48 is 47 plus');
+    expect(FORMAT).toContain('`only allowed with formatVersion 49`');
+    expect(FORMAT).toContain('- `formatVersion` 49 is 47 plus');
   });
 });

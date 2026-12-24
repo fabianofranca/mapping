@@ -343,12 +343,11 @@ function setupTable(project: Project = cadastroProject()) {
 }
 
 describe('TypedFields — table', () => {
-  it('the Details shows the table as a summary: count, row names and "Edit table"', () => {
+  it('the Details shows the table as one control: the count and "Edit table"', () => {
     setup('AC', 'attributes');
-    expect(screen.getByText(t('typed.rowsOne'))).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Open row / })).toHaveLength(1);
-    expect(screen.getByText('email')).toBeTruthy(); // row name (rowLabel)
-    expect(screen.getByRole('button', { name: t('tableWindow.edit') })).toBeTruthy();
+    const control = screen.getByRole('button', { name: /: 1 row\. Edit table$/ });
+    expect(control.textContent).toContain(t('typed.rowsOne'));
+    expect(screen.queryByText('email')).toBeNull(); // no row name in Details
   });
 
   it('shows the rows and allows editing a cell', async () => {

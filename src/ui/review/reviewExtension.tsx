@@ -7,6 +7,7 @@ import {
   arrowLinksOf,
   changeLayerId,
   findTableRow,
+  isSectionRow,
   isRecord,
   projectIndex,
   type Annotation,
@@ -33,6 +34,7 @@ import type {
   DetailsExtension,
   RemovedAnnotation,
   RemovedEntry,
+  TableRowCounts,
   TableRowsExtra,
 } from '../DetailsExtension';
 import { annotationDisplayName, annotationSummary } from '../typedText';
@@ -188,6 +190,18 @@ function changedSubfieldMark(
   const c = e.fields.get(sub.top);
   if (!c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest))) return null;
   return <FieldChangeFlag change={c} field={field} />;
+}
+
+/**
+ * The marker a changed subfield's cell is styled and clicked by: the panel of the object's change shows once, under
+ * the object's heading, so this one draws none.
+ */
+function changedSubfieldMarker(e: EntityChanges, field: string) {
+  const sub = subfieldOf(field);
+  const c = sub && !e.whole ? e.fields.get(sub.top) : undefined;
+  if (!sub || !c || jsonEqual(getIn(c.from, sub.rest), getIn(c.to, sub.rest)))
+    return null;
+  return <div class="field-change" data-field-change="" data-change={c.id} />;
 }
 
 /** The rows that left, each with the id of the nearest row before it in the old list that is still here. */
@@ -394,6 +408,30 @@ function sectionChanged(args: ReviewExtensionArgs, section: DetailsSection): boo
   return !fields || fields.some((f) => !isUnchanged(args, args.id, f));
 }
 
+/** The data rows of a level that are new, leave or changed (decision 39 of #5789); section rows are not rows. */
+function rowCounts(
+  from: readonly TableRow[],
+  to: readonly TableRow[],
+  added: ReadonlySet<string>,
+): TableRowCounts {
+  const dataRows = (rows: readonly TableRow[]) => {
+    const data = new Map<string, TableRow>();
+    for (const row of rows) {
+      const section: boolean = isSectionRow(row);
+      if (!section) data.set(row._id, row);
+    }
+    return data;
+  };
+  const before = dataRows(from);
+  const after = dataRows(to);
+  const stayed = [...after].filter(([id]) => before.has(id));
+  return {
+    added: [...after.keys()].filter((id) => added.has(id)).length,
+    removed: before.size - stayed.length,
+    changed: stayed.filter(([id, row]) => !jsonEqual(before.get(id), row)).length,
+  };
+}
+
 /** The Details extension for the item shown in the review. */
 export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   const { index, project, current } = args;
@@ -419,7 +457,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     }
     const e = index.entities.get(entityId);
     const c = e?.fields.get(field);
-    return c && !e?.whole ? <FieldChangeBelow change={c} field={field} /> : null;
+    if (!c) return e ? changedSubfieldMarker(e, field) : null;
+    return e?.whole ? null : <FieldChangeBelow change={c} field={field} />;
   };
 
   /** The field's change when it is a conflict of a merge. */
@@ -648,6 +687,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     const from = ids(level(c.from), false);
     const to = ids(level(c.to), false);
     const removed = [...from].filter((id) => !to.has(id)).length;
+    const counts = rowCounts(fromRows, toRows, added);
     const proposedSide = reviewSide(args.view) === 'proposed';
     return {
       added,
@@ -655,6 +695,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
       changedCells: proposedSide ? changedCellsOf(fromRows, toRows) : new Map(),
       removedRows: proposedSide ? removedAfterSurvivor(fromRows, to) : [],
       note: removed > 0 ? t('review.panel.rowsRemoved', { count: removed }) : null,
+      counts,
     };
   };
 

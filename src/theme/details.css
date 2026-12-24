@@ -194,10 +194,10 @@
 .props:has(.props-label-cell > .action-menu):has(.person-field),
 .props:has(.props-label-cell > .action-menu):has(.mention-box),
 .props:has(.props-label-cell > .action-menu):has(.props-value > .segmented) {
-  grid-template-columns: calc(var(--size-label-col) + var(--control-height-sm)) minmax(
-      0,
-      1fr
-    );
+  /* The narrow column still grows to a label's longest word ("Alignment"), which would break in the middle. */
+  grid-template-columns:
+    minmax(calc(var(--size-label-col) + var(--control-height-sm)), min-content)
+    minmax(0, 1fr);
 }
 
 .props-label {
@@ -246,9 +246,11 @@
   max-width: 100%;
 }
 
+/* The narrow value column keeps little side padding: a long option ("compact card") fits whole before the ellipsis. */
 .props-value > .segmented .segmented-item:not(.segmented-item-icon) {
   width: 100%;
   min-width: 0;
+  padding: 0 var(--space-0-5);
 }
 
 .props-value > .segmented-invalid .segmented-item {
@@ -286,6 +288,12 @@
   font: var(--t-text-small);
 }
 
+/* Reset and Detach wrap to the next line together. */
+.style-summary-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
 .style-mark {
   padding: 0 var(--space-1);
   color: var(--color-accent);
@@ -311,6 +319,14 @@ code.props-text {
 
 .props-wide {
   grid-column: 1 / -1;
+}
+
+/* Compact windows: the control column cuts a style's name, so the Style row stacks, label over picker. */
+@media (max-width: 1199px) {
+  .props > .props-label-cell:has(+ .props-value[data-field='$style']),
+  .props > .props-value[data-field='$style'] {
+    grid-column: 1 / -1;
+  }
 }
 
 .props-pair {
@@ -356,7 +372,7 @@ code.props-text {
   }
 
   .props-pair-item .input {
-    padding-inline: var(--space-1);
+    padding-inline: var(--space-0-5);
     appearance: textfield;
   }
 
@@ -609,6 +625,8 @@ button.layer-group-label:hover {
 }
 
 .annotation-header .annotation-name {
+  /* The placeholder fits whole at 360 px also with a wide system font (Inter). */
+  padding-inline: var(--space-0-5);
   font-weight: 600;
   background: transparent;
   border-color: transparent;
@@ -998,17 +1016,29 @@ button.layer-group-label:hover {
   color: var(--color-text-muted);
 }
 
-/* Table field summary (Details): the count, the row names and "Edit table"; the window edits */
-.table-summary {
-  padding: var(--space-1-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+/* Table field (Details): one control with the look of a field; the window edits */
+.button.table-control {
+  justify-content: flex-start;
+  gap: var(--space-1-5);
+  width: 100%;
+  min-width: 0;
+  font: var(--t-text-input);
 }
 
-.table-summary.is-shown {
+.table-control.is-shown {
   border-color: var(--color-accent);
 }
 
+.table-control-count {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row names of a table inside an object (`InnerTableSummary`). */
 .table-summary-rows {
   display: flex;
   flex-wrap: wrap;
@@ -1024,13 +1054,6 @@ button.layer-group-label:hover {
   gap: var(--space-1);
   min-width: 0;
   max-width: 100%;
-}
-
-.table-summary-row {
-  overflow: hidden;
-  min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .table-summary-warning {
@@ -1732,8 +1755,7 @@ button.layer-group-label:hover {
 
 /* Field groups (stage #2918, FG3): the subheading is a full-width row of the PropertyGrid; the
    group's rows sit in a wrapper that does not make a box, so the label/control columns hold. */
-.field-group-head,
-.hidden-fields-line {
+.field-group-head {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -1777,11 +1799,6 @@ button.layer-group-label:hover {
 .field-group-pending .icon {
   width: var(--space-3);
   height: var(--space-3);
-}
-
-.hidden-fields-text {
-  font: var(--t-text-small);
-  color: var(--color-text-muted);
 }
 
 /* `icon` field: trigger button and the popover grid */

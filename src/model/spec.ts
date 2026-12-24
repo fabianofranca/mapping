@@ -244,7 +244,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // version 47 is 46 plus the weight fill of the stage #5622, WF4 (the number is provisional until the closing; every
 // gate reads `SPEC_WEIGHT_FILL_FORMAT_VERSION`): the `{weightFill}` placeholder (and `values.<layout type>.weightFill`)
 // in `platforms[].layout`, and the `weightFill` property of `field-to-marking`; outside the version contract.
-// version 48 is 47 plus the migration steps that create markings of the delivery #5493, A1 (the number is provisional until
+// version 48 is 47 plus `suggestions` on numbers (stage #5789, B1; the number is provisional until the closing; every
+// gate reads `SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION`): a `number` field, a `number` column at any level and a `number`
+// inner field of an object take a list of numbers. It never restricts the value and sits outside the version contract.
+// version 49 is 48 plus the migration steps that create markings of the delivery #5493, A1 (the number is provisional until
 // the closing; every gate reads `SPEC_CHILD_MARKINGS_FORMAT_VERSION`): `rows-to-children`, `fields-to-children` and
 // `fields-to-anchor` (see `libraryChildMigrations.ts`); each covers the `removed-field` break of what it consumes.
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
@@ -259,12 +262,12 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 48;
+export const SPEC_FORMAT_VERSION = 49;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
   25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46,
-  47, 48,
+  47, 48, 49,
 ] as const;
 /**
  * First `formatVersion` of the field resources of stage #5100 (provisional until the closing renumbers it): `placeholder`,
@@ -310,11 +313,16 @@ export const SPEC_CHILD_LAYOUT_FORMAT_VERSION = 46;
  */
 export const SPEC_WEIGHT_FILL_FORMAT_VERSION = 47;
 /**
+ * First `formatVersion` of `suggestions` on a `number` field or column (stage #5789, B1; provisional until the closing
+ * renumbers it). Every gate reads this constant, never a bare number.
+ */
+export const SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION = 48;
+/**
  * First `formatVersion` of the migration steps that create markings (delivery #5493, A1; provisional until the
  * closing renumbers it): `rows-to-children`, `fields-to-children` and `fields-to-anchor`. Every gate reads this
  * constant, never a bare number.
  */
-export const SPEC_CHILD_MARKINGS_FORMAT_VERSION = 48;
+export const SPEC_CHILD_MARKINGS_FORMAT_VERSION = 49;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
 export type SimpleFieldType =
@@ -683,7 +691,15 @@ export type SpecSimpleColumn =
        */
       placeholder?: string;
     })
-  | (SpecFieldBase & { type: 'number'; default?: number })
+  | (SpecFieldBase & {
+      type: 'number';
+      default?: number;
+      /**
+       * Common values offered next to the typed field (`SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION`), in the order
+       * written; does not restrict the value.
+       */
+      suggestions?: number[];
+    })
   | (SpecFieldBase & { type: 'date'; default?: string })
   | (SpecFieldBase & { type: 'enum'; options: string[]; default?: string })
   /** A `#RRGGBB` text (`formatVersion` 31). */
@@ -1173,9 +1189,17 @@ const fieldShape = z
     required: z.boolean().optional(),
     default: z.unknown().optional(),
     options: z.array(z.string()).optional(),
-    // A text, or (`formatVersion` 23; the version is checked by `checkTokenSuggestions`) a group of tokens.
+    // A text, a number (on a `number`) or (`formatVersion` 23) a group of tokens; which of them a list takes and
+    // the versions are checked by `checkTokenSuggestions`. Any number passes here, so that a non-finite one gets
+    // the item's own message.
     suggestions: z
-      .array(z.union([z.string(), z.object({ $tokens: z.string() }).strict()]))
+      .array(
+        z.union([
+          z.string(),
+          z.custom<number>((value) => typeof value === 'number'),
+          z.object({ $tokens: z.string() }).strict(),
+        ]),
+      )
       .optional(),
     linkedRef: z.string().optional(),
     // `formatVersion` 28 (the version and the type are checked by `checkCompletion`).
@@ -1276,7 +1300,7 @@ function valueProblem(
  * `{ "$tokens": … }` items (v23) are checked by `checkTokenSuggestions`; here only the texts are.
  */
 function checkSuggestions(
-  list: readonly (string | object)[],
+  list: readonly (string | number | object)[],
   add: (sub: string, message: string | SpecMsg) => void,
 ): void {
   if (list.length === 0) {
@@ -1294,6 +1318,25 @@ function checkSuggestions(
   }
   if (new Set(suggestions).size !== suggestions.length) {
     add('suggestions', 'repeated suggestions');
+  }
+}
+
+/**
+ * The `suggestions` key of a field or column. A number list only has its size checked here; its items and version,
+ * like the items of the wrong kind in a text list, are `checkTokenSuggestions`'.
+ */
+function checkSuggestionsKey(
+  type: string,
+  list: readonly (string | number | object)[],
+  add: (sub: string, message: string | SpecMsg) => void,
+): void {
+  if (type === 'string') checkSuggestions(list, add);
+  else if (type !== 'number') {
+    add('suggestions', specMsg('spec.onlyStringOrNumberField'));
+  } else if (list.length === 0) {
+    add('suggestions', specMsg('spec.suggestionsEmpty'));
+  } else if (list.length > MAX_SUGGESTIONS) {
+    add('suggestions', specMsg('spec.suggestionsMax', { max: MAX_SUGGESTIONS }));
   }
 }
 
@@ -1509,11 +1552,7 @@ function checkField(
   }
 
   if (field.suggestions !== undefined) {
-    if (type !== 'string') {
-      add('suggestions', 'only allowed in a string field or column');
-    } else {
-      checkSuggestions(field.suggestions, add);
-    }
+    checkSuggestionsKey(type, field.suggestions, add);
   }
 
   if (field.linkedRef !== undefined) {
@@ -1652,8 +1691,11 @@ function checkObjectField(
     if (field[key] !== undefined) add(key, specMsg('spec.objectKeyNotAllowed', { key }));
   }
   if (field.columns !== undefined) add('columns', 'only allowed in a table');
-  for (const key of ['suggestions', 'linkedRef'] as const) {
-    if (field[key] !== undefined) add(key, 'only allowed in a string field or column');
+  if (field.suggestions !== undefined) {
+    add('suggestions', specMsg('spec.onlyStringOrNumberField'));
+  }
+  if (field.linkedRef !== undefined) {
+    add('linkedRef', 'only allowed in a string field or column');
   }
   if (field.platforms !== undefined) add('platforms', 'not allowed in this field type');
   (field.sources ?? []).forEach((source, i) => {
@@ -4599,10 +4641,17 @@ export const specSchema = z
             const fieldPath = ['layers', li, 'annotationTypes', ti, 'fields', fi];
             const only8 = (sub: (string | number)[]) =>
               addSpecIssue(ctx, [...fieldPath, ...sub], onlyFormat(8));
-            if (field.suggestions !== undefined) only8(['suggestions']);
+            // A number's list has its own, later version (`checkTokenSuggestions`).
+            if (field.suggestions !== undefined && field.type !== 'number') {
+              only8(['suggestions']);
+            }
             if (field.linkedRef !== undefined) only8(['linkedRef']);
             (field.columns ?? []).forEach((column, ci) => {
-              if (isRecord(column) && column.suggestions !== undefined) {
+              if (
+                isRecord(column) &&
+                column.suggestions !== undefined &&
+                column.type !== 'number'
+              ) {
                 only8(['columns', ci, 'suggestions']);
               }
               if (isRecord(column) && column.linkedRef !== undefined) {
@@ -4789,7 +4838,7 @@ export const specSchema = z
 
     checkRequiresOwner(spec, ctx);
     checkTokens(spec, ctx, checkTokenNotices);
-    checkTokenSuggestions(spec, ctx);
+    checkTokenSuggestions(spec, ctx, SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION);
     checkCompletion(spec, ctx);
     checkDesign(spec, ctx);
     checkUsage(spec, ctx);

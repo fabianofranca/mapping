@@ -26,6 +26,8 @@ import {
 import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
 import { MentionBox } from './MentionBox';
+import { NumberSuggestions, type NumberInputAria } from './NumberSuggestions';
+import { parseNumberInput } from './parseNumberInput';
 import { TagSetField } from './TagSetField';
 import { useControlError, useDraft } from './fieldActions';
 import { takesMentions } from './people/personOptions';
@@ -50,14 +52,6 @@ function valueText(value: JsonValue | undefined): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return JSON.stringify(value);
-}
-
-/** Reads the typed number (accepts a decimal comma); `undefined` = invalid. */
-export function parseNumberInput(text: string): number | null | undefined {
-  const trimmed = text.trim().replace(',', '.');
-  if (trimmed === '') return null;
-  const value = Number(trimmed);
-  return Number.isFinite(value) ? value : undefined;
 }
 
 /** A text with a line break, or longer than this, opens in the multi-line editor. */
@@ -367,6 +361,9 @@ interface NumberControlProps {
   readonly readOnly: boolean;
   /** The stored number as text. */
   readonly text: string;
+  /** The numbers offered behind the arrow (`suggestions`), and the field's `default` among them. */
+  readonly numbers?: readonly number[];
+  readonly fallback?: number;
   /** Saves the typed text; `false` when it is not a number. */
   readonly onText: (text: string) => boolean;
 }
@@ -380,10 +377,14 @@ function NumberControl({
   required,
   readOnly,
   text,
+  numbers,
+  fallback,
   onText,
 }: NumberControlProps) {
   // What is typed in a draft stays in the field, whatever number it already gave ("1," is 1 so far).
   const [typed, setTyped] = useState(text);
+  // A pick replaces what was typed and not saved.
+  const [round, setRound] = useState(0);
   const common = {
     id,
     size: 'sm' as const,
@@ -394,17 +395,36 @@ function NumberControl({
     inputMode: 'decimal' as const,
     disabled: readOnly,
   };
-  if (!draft) return <TextField {...common} value={text} onCommit={onText} />;
+  const field = (aria?: NumberInputAria) =>
+    draft ? (
+      <TextField
+        {...common}
+        {...aria}
+        value={typed}
+        onInput={(e) => {
+          const next = e.currentTarget.value;
+          setTyped(next);
+          onText(next);
+        }}
+      />
+    ) : (
+      <TextField {...common} {...aria} value={text} round={round} onCommit={onText} />
+    );
+  if (numbers === undefined) return field();
   return (
-    <TextField
-      {...common}
-      value={typed}
-      onInput={(e) => {
-        const next = e.currentTarget.value;
+    <NumberSuggestions
+      numbers={numbers}
+      fallback={fallback}
+      disabled={readOnly}
+      onPick={(value) => {
+        const next = String(value);
         setTyped(next);
+        setRound((r) => r + 1);
         onText(next);
       }}
-    />
+    >
+      {field}
+    </NumberSuggestions>
   );
 }
 
@@ -545,6 +565,8 @@ export function SimpleEditor({
           required={required}
           readOnly={readOnly}
           text={text}
+          numbers={field.suggestions}
+          fallback={field.default}
           onText={(next) => {
             const parsed = parseNumberInput(next);
             if (parsed === undefined) {

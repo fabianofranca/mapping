@@ -57,6 +57,8 @@ export const specMessages = {
   'spec.suggestionsBlank': 'suggestions cannot be empty',
   'spec.suggestionsTrim': 'suggestions cannot have spaces at the start or the end',
   'spec.suggestionsRepeated': 'repeated suggestions',
+  'spec.suggestionsNotText': 'suggestions of a string field are texts',
+  'spec.suggestionsNotNumber': 'suggestions of a number field are finite numbers',
   'spec.suggestionsGroupEmpty': 'no token in group "{group}"',
   'spec.suggestionsTokenNotText':
     'the token "{name}" of group "{group}" is not fixed text',
@@ -86,6 +88,7 @@ export const specMessages = {
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',
   'spec.onlyStringField': 'only allowed in a string field or column',
+  'spec.onlyStringOrNumberField': 'only allowed in a string or number field or column',
   // `formatVersion` 39
   'spec.onlyPersonField': 'only allowed in a person field',
   'spec.notTypeField': '"{key}" is not a field of the type',
@@ -274,7 +277,7 @@ export const specMessages = {
   // Platform layout (`platforms[].layout`, `formatVersion` 46; `weightFill` from 47)
   'spec.fieldToMarkingValues':
     '"values" only applies to the "align", "justify" and "weightFill" properties',
-  // Steps that create markings (`formatVersion` 48)
+  // Steps that create markings (`formatVersion` 49)
   'spec.childTypeNoComponent':
     '"{typeId}" does not draw a component, so it cannot be a child marking',
   'spec.slotNotOfType': '"{slot}" is not a slot of the type "{typeId}"',

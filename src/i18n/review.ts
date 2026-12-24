@@ -643,6 +643,12 @@ export const reviewEnUS = {
   'review.panel.showMore': 'Show {count} more annotation(s)',
   'review.panel.rowAdded': 'New row',
   'review.panel.rowsRemoved': '{count} row(s) removed: see the marker',
+  'review.panel.tableNewOne': '1 new',
+  'review.panel.tableNewMany': '{count} new',
+  'review.panel.tableLeavesOne': '1 leaves',
+  'review.panel.tableLeavesMany': '{count} leave',
+  'review.panel.tableChangedOne': '1 changed',
+  'review.panel.tableChangedMany': '{count} changed',
   'review.mark.withNote': 'with a note',
   'review.pop.acceptConflict': 'Accept: overwrites {current} with {after}',
   'review.pop.rejectConflict': 'Reject: keeps {current}',
@@ -666,8 +672,7 @@ export const reviewEnUS = {
   'review.panel.createdCount': '+ {count} annotation(s) created',
   'review.panel.createdMarkings': '+ {count} marking(s) created',
   'review.panel.createdArrows': '+ {count} arrow(s) created',
-  'review.panel.createHint':
-    'Creating is one change: the fields marked + come in together.',
+  'review.panel.createHint': 'Creating is one change: all its fields come in together.',
   'review.panel.removesWith': 'Accepting also removes:',
   'review.panel.more': 'and {count} more',
   'review.panel.together.accepted': '{count} change(s) accepted together: {names}',
@@ -720,6 +725,9 @@ export const reviewEnUS = {
   'review.issue.missingSpecialization':
     '{name} uses a specialization that would not be applied.',
   'review.issue.doesNotFit': 'The change to {name} no longer fits the current project.',
+  'review.renamed.field': 'The field "{from}" is now "{to}".',
+  'review.renamed.type': 'The type "{from}" is now "{to}".',
+  'review.renamed.redo': 'Reject this change or ask the agent to redo it.',
   'review.issue.gone':
     'The target of this change ({entity}) no longer exists in the current project.',
   'review.issue.closed':
@@ -1536,6 +1544,12 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.panel.showMore': 'Mostrar mais {count} anotação(ões)',
   'review.panel.rowAdded': 'Linha nova',
   'review.panel.rowsRemoved': '{count} linha(s) sai(em): veja no marcador',
+  'review.panel.tableNewOne': '1 nova',
+  'review.panel.tableNewMany': '{count} novas',
+  'review.panel.tableLeavesOne': '1 sai',
+  'review.panel.tableLeavesMany': '{count} saem',
+  'review.panel.tableChangedOne': '1 alterada',
+  'review.panel.tableChangedMany': '{count} alteradas',
   'review.mark.withNote': 'com nota',
   'review.pop.acceptConflict': 'Aceitar: sobrescreve {current} por {after}',
   'review.pop.rejectConflict': 'Rejeitar: mantém {current}',
@@ -1560,7 +1574,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.panel.createdMarkings': '+ {count} marcação(ões) criada(s)',
   'review.panel.createdArrows': '+ {count} seta(s) criada(s)',
   'review.panel.createHint':
-    'A criação é uma alteração só: os campos marcados com + entram juntos.',
+    'A criação é uma alteração só: todos os campos entram juntos.',
   'review.panel.removesWith': 'Aceitar remove junto:',
   'review.panel.more': 'e mais {count}',
   'review.panel.together.accepted': '{count} alteração(ões) aceita(s) junto: {names}',
@@ -1614,6 +1628,9 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.issue.missingSpecialization':
     '{name} usa uma especialização que não ficaria aplicada.',
   'review.issue.doesNotFit': 'A alteração em {name} não cabe mais no projeto atual.',
+  'review.renamed.field': 'O campo "{from}" agora se chama "{to}".',
+  'review.renamed.type': 'O tipo "{from}" agora se chama "{to}".',
+  'review.renamed.redo': 'Rejeite esta alteração ou peça ao agente para refazê-la.',
   'review.issue.gone':
     'O alvo desta alteração ({entity}) não existe mais no projeto atual.',
   'review.issue.closed':

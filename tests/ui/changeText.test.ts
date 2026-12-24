@@ -1136,3 +1136,32 @@ describe('review names of unnamed instances (stage #5499, P1)', () => {
     expect(entityName(names, 'M1')).toBe('Button · Entrar');
   });
 });
+
+// A changed object field (R111, #4557): the summary reads the inner values that differ, not the JSON of the object.
+describe('changeSummary: an object value', () => {
+  const variant = (url: string, note: string) => ({
+    kind: 'photo',
+    category: 'person',
+    label: 'A label long enough to push the change past the cut',
+    url,
+    meta: { note },
+  });
+  const change: Change = {
+    ...created(null),
+    kind: 'update',
+    field: 'values.variant',
+    from: variant('images/avatar.png', 'a'),
+    to: variant('images/other.png', 'b'),
+  };
+  const names = {
+    current: emptyProject(),
+    preview: null,
+    proposal: proposalOf([change]),
+  };
+
+  it('shows only the inner values that differ, by their path', () => {
+    expect(changeSummary(names, change)).toBe(
+      'url: images/avatar.png · meta.note: a → url: images/other.png · meta.note: b',
+    );
+  });
+});

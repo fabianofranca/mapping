@@ -153,7 +153,7 @@ describe('the person field', () => {
     expect(at('suggestions')).toEqual([
       {
         path: `${FIELDS}[1].suggestions`,
-        message: 'only allowed in a string field or column',
+        message: 'only allowed in a string or number field or column',
       },
     ]);
     expect(at('linkedRef')).toHaveLength(1);

@@ -270,10 +270,7 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].code{}.variants.cases{}.signature',
   'spec:layers[].annotationTypes[].notices[].kind=pending',
   'spec:layers[].annotationTypes[].sources[].signature',
-  // `copy-field` migration step and its `when` (formatVersion 19, stage #2164, CF1): the examples and libraries
-  // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
-  'spec:migrations[].steps[].op=copy-field',
-  // Steps that create markings (formatVersion 48, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
+  // Steps that create markings (formatVersion 49, delivery #5493, A1): the Material 3 library adopts them in A4 to A6;
   // covered by tests/model/migrationChildren.test.ts.
   'spec:migrations[].steps[].anchor.align=center',
   'spec:migrations[].steps[].anchor.align=corner-end',
@@ -376,7 +373,6 @@ const MISSING_TODAY: string[] = [
   // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
-  'component:expr.$upper',
   'component:expr.$lower',
   'component:expr.$trim',
   // Icons (formatVersion 15, stage #747, CF7): the `icons` root and the `icon` node already have an example in the

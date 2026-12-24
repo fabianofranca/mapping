@@ -533,9 +533,9 @@ describe('validate_specialization with suggestions (v8)', () => {
     expect(old.errors).toContain(
       'layers[0].annotationTypes[0].fields[0].suggestions: only allowed with formatVersion 8',
     );
-    const wrong = await call(8, { key: 'n', type: 'number', suggestions: ['A'] });
+    const wrong = await call(8, { key: 'n', type: 'date', suggestions: ['A'] });
     expect(wrong.errors).toContain(
-      'layers[0].annotationTypes[0].fields[0].suggestions: only allowed in a string field or column',
+      'layers[0].annotationTypes[0].fields[0].suggestions: only allowed in a string or number field or column',
     );
     const dup = await call(8, { key: 'type', type: 'string', suggestions: ['A', 'A'] });
     expect(dup.errors.some((e) => e.includes('suggestions: repeated suggestions'))).toBe(
