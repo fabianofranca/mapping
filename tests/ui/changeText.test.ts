@@ -1190,4 +1190,10 @@ describe('changeSummary: a created mirror (decision 20 of #5513)', () => {
       expect(changeTitle(names, created())).not.toContain('m1');
     }
   });
+
+  it('names an unnamed mirror that is in neither project', () => {
+    locale.value = 'en-US';
+    const names = { current: original, preview: null, proposal };
+    expect(entityName(names, 'm1')).toBe(t('image.containerUntitled'));
+  });
 });

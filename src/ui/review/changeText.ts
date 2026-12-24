@@ -234,11 +234,13 @@ function creationInstanceName(
 function backgroundName(
   record: Record<string, JsonValue> | null | undefined,
 ): string | null {
-  return record &&
-    record.file === null &&
-    (typeof record.background === 'string' || isRecord(record.background))
-    ? t('image.containerUntitled')
-    : null;
+  if (!record) return null;
+  // A mirror has no file or background of its own: unnamed, it reads as the app shows it.
+  const bare =
+    Boolean(record.mirrorOf) ||
+    (record.file === null &&
+      (typeof record.background === 'string' || isRecord(record.background)));
+  return bare ? t('image.containerUntitled') : null;
 }
 
 export function imageName(names: ReviewNames, id: string): string {
@@ -249,8 +251,6 @@ export function imageName(names: ReviewNames, id: string): string {
     const record = entityRecord(c);
     const name = text(record?.name) ?? text(record?.file) ?? backgroundName(record);
     if (name) return name;
-    // A mirror has no file or background: unnamed, it reads as the app shows it.
-    if (record?.mirrorOf) return t('image.containerUntitled');
   }
   return id;
 }

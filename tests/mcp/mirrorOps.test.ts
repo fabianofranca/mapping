@@ -231,4 +231,15 @@ describe('a mirror', () => {
     expect(proposal.changes.filter((c) => c.kind === 'remove')).toHaveLength(2);
     expect(saved.containers).toEqual([]);
   });
+
+  it('names the mirrors of other pages that go with a discarded page', async () => {
+    const { name, dir, a, saved } = await setup(false);
+    const first = saved.pages[0]!.id;
+    await apply(name, dir, [
+      { op: 'add_page', name: 'Two', as: '$p' },
+      { op: 'add_container', mirrorOf: a, page: '$p' },
+    ]);
+    const result = await plan(name, [{ op: 'delete_page', page: first, discard: true }]);
+    expect(result.summary.join('\n')).toContain('1 mirror(s) with 0 marking(s)');
+  });
 });

@@ -38,6 +38,16 @@ export function refuseMirrorContent(op: Readonly<Record<string, unknown>>): void
   );
 }
 
+/** What a deletion summary says about the mirrors that go along; nothing without mirrors. */
+export function mirrorsGone(count: {
+  readonly mirrors: number;
+  readonly mirrorMarkings: number;
+}): string {
+  return count.mirrors === 0
+    ? ''
+    : `, ${count.mirrors} mirror(s) with ${count.mirrorMarkings} marking(s)`;
+}
+
 /** `mirrorOf` never changes: a mirror is deleted and another one added. */
 export function refuseMirrorChange(op: { readonly mirrorOf?: unknown }): void {
   if (op.mirrorOf === undefined) return;

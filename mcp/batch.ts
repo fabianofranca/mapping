@@ -166,7 +166,12 @@ import type { LibraryIssue } from '../src/model/library';
 import { checkpoint, isCancelled } from './cancel';
 import { applyClassChoices } from './containerClassOps';
 import { applyVariantLink, applyVariantUnlink } from './containerVariantOps';
-import { addMirror, refuseMirrorChange, refuseMirrorContent } from './containerMirrorOps';
+import {
+  addMirror,
+  mirrorsGone,
+  refuseMirrorChange,
+  refuseMirrorContent,
+} from './containerMirrorOps';
 import { backgroundText, checkBackgroundInput } from './backgroundInput';
 import { drawingModeMap } from './drawingModeInput';
 import { ToolError, type ToolErrorCode } from './errors';
@@ -2073,7 +2078,7 @@ class Batch {
       project: deletePage(p, page.id, { discard: true }),
       description: empty
         ? `Delete the empty page "${page.name}"`
-        : `Delete the page "${page.name}" and discard its content (${content.containers} container(s), ${content.markings} marking(s), ${content.arrows} arrow(s), ${content.annotations} annotation(s))`,
+        : `Delete the page "${page.name}" and discard its content (${content.containers} container(s), ${content.markings} marking(s), ${content.arrows} arrow(s), ${content.annotations} annotation(s)${mirrorsGone(content)})`,
     };
   }
 
@@ -2546,11 +2551,7 @@ class Batch {
     const impact = containerDeletionImpact(p, id);
     return {
       project: removeContainer(p, id),
-      description: `Delete the container "${this.refs(p).imageLabel(id)}" (${impact.markings} marking(s), ${impact.annotations} annotation(s)${
-        impact.mirrors === 0
-          ? ''
-          : `, ${impact.mirrors} mirror(s) with ${impact.mirrorMarkings} marking(s)`
-      })`,
+      description: `Delete the container "${this.refs(p).imageLabel(id)}" (${impact.markings} marking(s), ${impact.annotations} annotation(s)${mirrorsGone(impact)})`,
     };
   }
 
