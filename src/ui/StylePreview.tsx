@@ -13,7 +13,8 @@ import { PreviewImage } from './catalog/PreviewImage';
 import { type CatalogRenderer } from './catalog/renderer';
 
 // The drawing of a style on its type's component, in the configuration window (stage #4147, TS8, decision 31): the
-// component's preview values with the style's valid values over them, drawn once per frame at most.
+// component's preview values with the style's valid values over them, under the style's name, drawn once per frame
+// at most.
 
 interface StylePreviewProps {
   readonly entry: CatalogEntry;
@@ -45,11 +46,16 @@ export function StylePreview({ entry, style, renderer }: StylePreviewProps) {
     if (component === null) return;
     const frame = requestAnimationFrame(() => {
       try {
+        // The component reads the style's name from `$style.name` (the note's kind chip).
+        const instance = { style: { name: style.name } };
         const size = fittedSize(entry, values, renderer.measure, {
           base: { width: component.size.width, height: component.size.height },
           auto: { width: true, height: true },
+          instance,
         });
-        const drawing = drawEntry(entry, values, renderer.measure, size);
+        const drawing = drawEntry(entry, values, renderer.measure, size, undefined, {
+          instance,
+        });
         if (drawing === null) return setDrawn(null);
         const url = renderer.rasterize(drawing.root, {});
         const area = drawnArea(drawing.root);
@@ -63,7 +69,7 @@ export function StylePreview({ entry, style, renderer }: StylePreviewProps) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [entry, component, values, renderer]);
+  }, [entry, component, values, renderer, style.name]);
 
   if (component === null) return null;
   return (

@@ -43,6 +43,14 @@ export interface TableRowsExtra {
   readonly addedLabel: string;
   /** Text below the table (e.g. the rows that go away); `null` with nothing to say. */
   readonly note: ComponentChildren;
+  /** Rows of this level that are new, leave or changed (the line under the Details control). */
+  readonly counts?: TableRowCounts;
+}
+
+export interface TableRowCounts {
+  readonly added: number;
+  readonly removed: number;
+  readonly changed: number;
 }
 
 export interface DetailsExtension {

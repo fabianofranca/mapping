@@ -25,7 +25,6 @@ let page: Page;
 const NAVIGATION_ANNOTATION = 'c151d51b-4afb-4147-8a05-b6f22a7a434b';
 const FORM_ANNOTATION = '87c0cdec-b2fb-4c1d-aef6-dfc2f319b714';
 const EMAIL_ROW = 'b4e15dbd-07a0-4e31-892d-8bbb66da9f7c';
-const ROW_2 = 'd3ec78de-a84f-4dcb-9e99-4a3d32ee322e';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -47,7 +46,7 @@ test.afterAll(async () => {
 
 const win = () => page.locator('[data-window="table"]');
 const details = () => page.getByRole('region', { name: 'Details' });
-const summary = () => details().locator('.table-summary');
+const control = () => details().locator('.table-control');
 
 /** `estado` of the script: the rows of a table field on disk, as `{column: value}` without `_id`. */
 async function rowsOnDisk(
@@ -136,17 +135,9 @@ test('R93.1 — the Details summary of a table field has no cell editor', async 
   if (!(await details().isVisible())) await page.keyboard.press('Control+Shift+3');
   await expect(details()).toBeVisible();
   await selectInTree('Navigation');
-  await expect(summary()).toBeVisible();
-  await expect(summary()).toContainText('Items');
-  await expect(summary()).toContainText('3 rows');
-  for (const name of ['Row 1', 'Row 2', 'Row 3']) {
-    await expect(
-      summary().getByRole('button', { name: `Open row ${name} in the Table window` }),
-    ).toHaveText(name);
-  }
-  await expect(summary().locator('li button')).toHaveCount(3);
-  await expect(details().getByRole('button', { name: 'Edit table' })).toBeVisible();
-  await expect(summary().locator('input, select, textarea')).toHaveCount(0);
+  await expect(control()).toBeVisible();
+  await expect(control()).toHaveAccessibleName('Items: 3 rows. Edit table');
+  await expect(details().getByText('Row 1', { exact: true })).toHaveCount(0);
   await expect(details().getByRole('button', { name: '+ Row' })).toHaveCount(0);
   await expect(win()).toHaveCount(0);
   expect(await mappingText()).toBe(hashAfterOpen);
@@ -346,36 +337,26 @@ test('R93.8 — Follow selection moves the window with the selection', async () 
   await expect(path).toHaveText('Navigation›Items');
 });
 
-test('R93.9 — a row name in the summary opens the window at that row', async () => {
+test('R93.9 — the control opens the window at the field', async () => {
   await page.locator('[data-strip-window="table"]').click();
   await expect(win()).toHaveCount(0);
-  await summary()
-    .getByRole('button', { name: 'Open row Row 2 in the Table window' })
-    .click();
+  await control().click();
   await expect(win()).toBeVisible();
   await expect(win().getByRole('navigation', { name: 'Path' })).toHaveText(
     'Navigation›Items',
   );
-  const row = win().locator(`[data-row-id="${ROW_2}"]`);
-  await expect(row).toHaveAttribute('aria-selected', 'true');
-  await expect(win().locator('[data-row-id][aria-selected="true"]')).toHaveCount(1);
-  const focus = await page.evaluate(
-    () =>
-      document.activeElement?.closest('[data-focus]')?.getAttribute('data-focus') ?? null,
-  );
-  expect(focus).toBe(`items:${ROW_2}:label`);
   // The rest of the window is as in R93.2: three rows, `selected` a select.
   await expect(win().locator('select[aria-label^="Selected ("]')).toHaveCount(3);
-  await expect(win().getByLabel('Label (Row 2)')).toBeFocused();
 });
 
 test('R93.10 — Alt+Enter adds a row and dragging a row is one undo entry', async () => {
+  await win().getByLabel('Label (Row 2)').click();
   await page.keyboard.press('Alt+Enter');
   await expect(win().locator('[data-row-id]')).toHaveCount(4);
   await expect(win().getByLabel('Label (Row 4)')).toBeFocused();
   await page.keyboard.type('Cart');
   await page.keyboard.press('Enter');
-  await expect(summary()).toContainText('4 rows');
+  await expect(control()).toContainText('4 rows');
   await waitSaved();
   await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile', 'Cart']);
   const revision = (await readFolderMapping(page, FOLDER)).revision;
@@ -400,7 +381,7 @@ test('R93.10 — Alt+Enter adds a row and dragging a row is one undo entry', asy
   await undoOnce();
   await expect.poll(labelsOnDisk).toEqual(['Home', 'Search', 'Profile', 'Cart']);
   await expect.poll(windowLabels).toEqual(['Home', 'Search', 'Profile', 'Cart']);
-  await expect(summary()).toContainText('4 rows');
+  await expect(control()).toContainText('4 rows');
 });
 
 async function setIdentity(): Promise<void> {
@@ -511,14 +492,12 @@ test('R93.12 — a pending item links to the cell', async () => {
   await expect.poll(async () => (await attributes()).length).toBe(2);
   const rowId = (await attributes())[1]!._id;
   expect((await attributes())[1]!.name ?? '').toBe('');
-  // The Details show the pending item and the warning beside Row 2 in the summary.
+  // The Details show the pending item and the warning inside the control.
   const issue = details().getByRole('button', {
     name: 'Class · Contact · attributes, row 2, name — required and empty',
   });
   await expect(issue).toBeVisible();
-  await expect(
-    summary().locator(`li[data-row-id="${rowId}"] .table-summary-warning`),
-  ).toBeVisible();
+  await expect(control().locator('.table-summary-warning')).toBeVisible();
   // Closes the window and moves the focus away: the link must bring both back.
   await page.locator('[data-strip-window="table"]').click();
   await expect(win()).toHaveCount(0);

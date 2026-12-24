@@ -5,7 +5,7 @@ Plain text on the canvas or inside a container: no background, no border and no 
 ## Fields
 
 - **Text** (required): the content. Accepts multiple lines: Shift+Enter breaks the line.
-- **Size** (optional): the font size, in the units of the component. Empty draws **14**. In a container with a density, the size is multiplied by it, as for any component.
+- **Size** (optional): the font size, in the units of the component. The app offers 10, 12, 14, 16, 20, 24, 32, 48 and 64 behind an arrow (any other number is valid too); the default is **14**, which a new text stores. Empty also draws **14**. In a container with a density, the size is multiplied by it, as for any component.
 - **Weight** (optional): `regular` (400), `medium` (500), `semibold` (600) or `bold` (700). Empty draws `regular`.
 - **Color** (optional): the name of a **color token** of an applied library (such as `on-surface`, so the text follows the theme) or a literal color as `#RRGGBB`. Empty draws `#1F1F1F`. A name that no applied library declares and that is not a color (such as `banana`) draws `#1F1F1F` too.
 - **Width** (optional): the width mode, see below. Empty draws `auto`.

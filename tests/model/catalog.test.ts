@@ -113,6 +113,26 @@ describe('Material 3 catalog', () => {
     expect(clampPlaygroundSize(button, button.size)).toEqual(button.size);
   });
 
+  it('a larger scale is an option of the range, the clamp and the fitted size (D1 of #5789)', () => {
+    const entry = findEntry(catalog, 'm3-button');
+    if (!entry?.component) throw new Error('no component');
+    const { width, height } = entry.component.size;
+    expect(playgroundSizeRange(entry.component, 4).max).toEqual({
+      width: width * 4,
+      height: height * 4,
+    });
+    expect(clampPlaygroundSize(entry.component, { width: 1e6, height: 1e6 }, 4)).toEqual({
+      width: width * 4,
+      height: height * 4,
+    });
+    const long = { ...entry.previewValues, label: 'x'.repeat(200) };
+    expect(fittedSize(entry, long, approximateMeasurer, { maxScale: 4 }).width).toBe(
+      width * 4,
+    );
+    // The default stays 2 (Gallery, style previews, library audit).
+    expect(fittedSize(entry, long, approximateMeasurer).width).toBe(width * 2);
+  });
+
   describe('size that respects the sizing', () => {
     const button = () => {
       const entry = findEntry(catalog, 'm3-button');

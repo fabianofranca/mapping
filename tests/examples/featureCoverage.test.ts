@@ -271,9 +271,8 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].code{}.variants.cases{}.signature',
   'spec:layers[].annotationTypes[].notices[].kind=pending',
   'spec:layers[].annotationTypes[].sources[].signature',
-  // `copy-field` migration step and its `when` (formatVersion 19, stage #2164, CF1): the examples and libraries
-  // carry no migrations with it in this stage; covered by tests/model/specCopyField.test.ts.
-  'spec:migrations[].steps[].op=copy-field',
+  // `when` of the `copy-field` migration step (formatVersion 19, stage #2164, CF1): the notes library uses the step
+  // without it; covered by tests/model/specCopyField.test.ts.
   'spec:migrations[].steps[].when',
   // Child layout code (formatVersion 46, stage #5491, A6): `platforms[].layout` and the `field-to-marking` step. The
   // Material 3 library adopts them in #5493 (decision 15); covered by tests/model/platformLayoutCode.test.ts,
@@ -375,7 +374,6 @@ const MISSING_TODAY: string[] = [
   // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
   // the MCP, by script R68.
   'component:expr.$charAt',
-  'component:expr.$upper',
   'component:expr.$lower',
   'component:expr.$trim',
   // Icons (formatVersion 15, stage #747, CF7): the `icons` root and the `icon` node already have an example in the

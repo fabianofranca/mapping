@@ -14,6 +14,7 @@ import {
 import type { ActionResult } from '../store/history';
 import type { AnnotationLocation } from '../store/ui';
 import { IconButton, Tooltip } from './controls';
+import { useScratchFlag } from './EditorContext';
 import { classes } from './controls/classes';
 import { Icon } from './icons';
 import { RefPicker } from './RefPicker';
@@ -75,6 +76,8 @@ export function RefCell({
   onGoToAnnotation,
 }: RefCellProps) {
   const [picking, setPicking] = useState(false);
+  // The Catalog Playground with no project behind it: nothing to point at.
+  const off = useScratchFlag()?.hasProject === false;
   const followRef = useFollowRef(onGoToAnnotation);
   const button = useRef<HTMLButtonElement>(null);
   const ref = parseRefValue(value);
@@ -128,7 +131,8 @@ export function RefCell({
                 : { kind: 'value', value: text },
           )}
           aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.pickRef)}
-          disabled={readOnly}
+          disabled={readOnly || off}
+          title={off ? t('typedForm.refUnavailable') : undefined}
           onClick={(e) => {
             if ((e.ctrlKey || e.metaKey) && target) followRef(target.annotation);
             else open();

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -246,4 +246,57 @@ test('Open library: the window never scrolls, even at the end of the list and th
       screen.getByRole('button', { name: 'Back to the home screen' }),
     ).toBeInViewport();
   }
+});
+
+const FOLDER = 'playground-folder';
+
+/** `mapping.json` of the folder, as it is on disk. */
+const mappingText = (page: Page): Promise<string> =>
+  page.evaluate(async (name) => {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle(name);
+    return (await (await dir.getFileHandle('mapping.json')).getFile()).text();
+  }, FOLDER);
+
+// Decision 17 of #5789: what is tried in the Playground never reaches the project.
+test('a folder project: a style, a tag and a column tried leave mapping.json alone', async ({
+  page,
+}) => {
+  // The folder picker is swapped for an OPFS folder: the file API is the same.
+  await page.addInitScript((name) => {
+    Reflect.set(window, 'showDirectoryPicker', async () => {
+      const root = await navigator.storage.getDirectory();
+      return root.getDirectoryHandle(name, { create: true });
+    });
+  }, FOLDER);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Open folder/ }).click();
+  await page.getByRole('textbox').fill('Playground');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
+  await page.keyboard.press('Control+Shift+9');
+  await page.locator('button[data-type-id="note"]').click();
+  const form = page.getByRole('dialog').locator('.catalog-playground-form');
+  const drawing = page.getByRole('dialog').getByRole('img', { name: /Drawing of Note/ });
+  await expect(drawing).toBeVisible();
+  await expect.poll(() => mappingText(page)).toContain('"Playground"');
+  const before = await mappingText(page);
+
+  await form
+    .locator('.props-value[data-field="$style"] select')
+    .selectOption({ label: 'Example' });
+  await expect(form.getByRole('button', { name: 'Detach' })).toBeVisible();
+  const tags = form.locator('.props-value[data-field="tags"]');
+  await tags.getByRole('combobox').fill('Tried');
+  await tags.getByRole('combobox').press('Enter');
+  await expect(tags.locator('.tag-chip')).toContainText(['Tried']);
+  const rows = form.locator('[data-playground-table="rows"]');
+  await rows.getByRole('button', { name: '+ Row' }).click();
+  await rows.getByRole('button', { name: '+ Column' }).click();
+  await expect(rows.getByRole('columnheader', { name: 'Column 3' })).toBeVisible();
+
+  // Longer than the autosave delay.
+  await page.waitForTimeout(2000);
+  expect(await mappingText(page)).toBe(before);
 });

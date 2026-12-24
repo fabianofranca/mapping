@@ -67,6 +67,11 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.mini-section {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+
 .mini-head {
   color: var(--color-text-muted);
   font-weight: 600;
@@ -119,9 +124,9 @@
   display: grid;
   /* Six columns, fewer where the control is narrower (Details at 900px). */
   grid-template-columns: repeat(auto-fill, var(--size-control));
-  width: calc(6 * var(--size-control) + 5 * var(--space-1-5));
-  max-width: 100%;
   gap: var(--space-1-5);
+  width: 100%;
+  max-width: calc(6 * var(--size-control) + 5 * var(--space-1-5));
 }
 
 .color-dot {
@@ -220,12 +225,14 @@
 .tag-input {
   position: relative;
   flex: 1 1 8em;
+  /* 8em where the column has it; a narrower column takes its width (decision 44 of #5789). */
   min-width: min(8em, 100%);
 }
 
 /* An input keeps its own intrinsic width: without this the Tags input overflowed Details at 900px. */
-.tag-input > .input {
+.tag-input .input {
   width: 100%;
+  min-width: 0;
 }
 
 .tag-options {

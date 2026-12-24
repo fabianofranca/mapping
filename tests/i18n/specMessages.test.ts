@@ -662,7 +662,19 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ],
   [
     'spec.onlyStringField',
-    (s) => (type(s).fields = [{ key: 'n', type: 'number', suggestions: ['a'] }]),
+    (s) => (type(s).fields = [{ key: 'n', type: 'number', mentions: true }]),
+  ],
+  [
+    'spec.onlyStringOrNumberField',
+    (s) => (type(s).fields = [{ key: 'd', type: 'date', suggestions: ['a'] }]),
+  ],
+  ['spec.suggestionsNotText', (s) => (field(s).suggestions = ['a', 1])],
+  [
+    'spec.suggestionsNotNumber',
+    (s) => (
+      (s.formatVersion = 48),
+      (type(s).fields = [{ key: 'n', type: 'number', suggestions: ['a'] }])
+    ),
   ],
   ['spec.notTypeField', (s) => (field(s).linkedRef = 'zz')],
   [

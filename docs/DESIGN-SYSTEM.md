@@ -12,7 +12,7 @@ This file is its record in the repository. It says what the DS is, **when** a ph
 - **It is not generated from the code.** The Claude Code skill `/design-sync` **does not apply** to this DS: it expects the `dist/` of a published component library and would turn the curated DS into a mirror of the build. Do not use it here.
 - **The code is the source of truth; the DS describes.** Where the two diverge, fix the DS. A divergence that looks like a defect of the app is not resolved here: record it in "Pending items" and take it to the owner.
 - **Name.** The artifact's index is called **Mapping**. If the old name "Mapeador de Imagens 2.0" shows up, it is the same artifact.
-- **Size today:** 135 component guides (plus the `Cover` cover), 13 preview groups, 216 tokens (not counting the 12 `t-*` text styles) and 99 icon files (artifact at version 185, epic `simpler-bottom-panel`; `arrange`, `conversation`, `chat-add`, `list` and `diagnostics` are kept there but out of the code). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
+- **Size today:** 135 component guides (plus the `Cover` cover), 13 preview groups, 216 tokens (not counting the 12 `t-*` text styles) and 99 icon files (artifact at version 187, epic `notes-details-playground`; `arrange`, `conversation`, `chat-add`, `list` and `diagnostics` are kept there but out of the code). In the code, `src/ui/icons.tsx` has 94 glyphs (see "Icons").
 
 ## When to check
 
@@ -120,7 +120,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `IconPickerField` | `src/ui/IconPickerField.tsx` | The `icon` field type and the cell editor of an `icon` column; sections for the project's icon packs. |
 | `StyleField` | `src/ui/StyleField.tsx` | The Style row of the Details. |
 | `FieldStyleNote` | `src/ui/StyleField.tsx` | The "From style" / "Differs from the style" mark under a field; has its own guide. |
-| `DataGrid` | `src/ui/table/TableGrid.tsx` (with `ColumnResizer.tsx` and `columnFit.ts`), `src/ui/TableField.tsx` | The `table` field. `BoundTable` (`src/ui/table/BoundTable.tsx`) is the annotation-bound grid extracted from `TableField`; it renders this `DataGrid` in the Table window. The Details show a `table` field as a summary (`TableField`: label, row count, **Edit table**, up to 8 row-name buttons, the warning icon on a row with a pending item, the `is-shown` accent border while the window shows the field), with no cell editing. `LayerCell` and `MarkingCell` (button of the first column), in `src/ui/listCells.tsx`, are the cells of the Incomplete table (`IncompleteView.tsx`). |
+| `DataGrid` | `src/ui/table/TableGrid.tsx` (with `ColumnResizer.tsx` and `columnFit.ts`), `src/ui/TableField.tsx` | The `table` field. `BoundTable` (`src/ui/table/BoundTable.tsx`) is the annotation-bound grid extracted from `TableField`; it renders this `DataGrid` in the Table window. The Details show a `table` field as one control with the look of a field (`TableField`: the row count and sections, the warning icon for a pending item, the table icon, the `is-shown` accent border while the window shows the field; in a review, the line of new, leaving and changed rows under it), with no cell editing. `LayerCell` and `MarkingCell` (button of the first column), in `src/ui/listCells.tsx`, are the cells of the Incomplete table (`IncompleteView.tsx`). |
 | `RefCell` | `src/ui/RefCell.tsx`, `src/ui/RefPicker.tsx` | Picker in `compact` mode. |
 | `ReferenceField` | `src/ui/TypedFields.tsx`, `src/ui/RefPicker.tsx` | `RefField` is an internal function of `TypedFields.tsx`. |
 | `InconsistentProjectDialog` | `src/ui/InconsistentProjectDialog.tsx` | Opened by `src/app/Home.tsx`. |
@@ -150,7 +150,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `ReviewPreview` | `src/ui/review/ReviewPreview.tsx` | The Before and After thumbnails at one frame (`size-review-thumb`); also `RectSketch.tsx`. |
 | `ReplacementCard` | `src/ui/review/ReplacementCard.tsx` | The Replacement card of a pair; the confirmation is `ReplacementApplyDialog.tsx`. |
 | `UpdateImpact` | `src/ui/UpdateImpact.tsx` |  |
-| `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogPageIndex.tsx` (the maximized "On this page" index), `CatalogView.tsx`, `Playground.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
+| `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogPageIndex.tsx` (the maximized "On this page" index), `CatalogView.tsx`, `Playground.tsx`, `PlaygroundFields.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
 | `CatalogScreen` | `src/app/CatalogScreen.tsx` | Uses `src/store/libraryPreview.ts`. |
 | `CatalogWindow` | `src/ui/CatalogWindow.tsx` | Also `LibraryPalette.tsx` (with the Palette style entries, `.library-type-style`) and `useAddComponent.ts`. |
 | `CodeDefinitions` | `src/ui/CodeDefinitions.tsx` | Resolves the variant by `typeCodeDefinitions` (`src/model/codeVariants.ts`). |
@@ -265,7 +265,7 @@ Owner decision of 2026-11-08 (stage #954, item 38): the `<button>` of a **common
 | `src/ui/PerspectivePicker.tsx` | perspective trigger | select look (`.menu-trigger`) |
 | `src/ui/ZoomField.tsx` | zoom field | shows the value and goes back to 100% |
 | `src/ui/TypedFields.tsx`, `src/ui/RefCell.tsx` | `ref` field and cell | reference field with a select look (`.ref-control`) |
-| `src/ui/TypedForm.tsx`, `src/ui/table/TableGrid.tsx` | disabled `ref` field (type form and table column without a picker) | the same `.ref-control` |
+| `src/ui/TypedForm.tsx`, `src/ui/table/TableGrid.tsx` | disabled `ref` field (the style window's form and table column without a picker) | the same `.ref-control` |
 | `src/ui/table/TableGrid.tsx` | row handle | drag handle (`.grid-grip`) |
 | `src/ui/ManagePagesDialog.tsx` | row handle | drag handle (`.grid-grip`) |
 | `src/ui/catalog/CatalogView.tsx` | type, document or screen pattern in the list | list option (`.catalog-entry`) |
