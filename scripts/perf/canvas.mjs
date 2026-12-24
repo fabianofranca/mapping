@@ -9,6 +9,8 @@
 //   --componentes    adds, in each container, the 21 instances of the M3_SCREEN screen (Material 3;
 //                    the library goes to the folder's specs/material3/)
 //   --vezes <k>      runs k times and prints the median of each cell (default 1)
+//   --copias <k>     duplicates the first k screens beside their originals, with their markings and
+//                    annotations (the `markings` column stays the recipe's)
 // Chromium comes from Playwright; PLAYWRIGHT_CHROMIUM_EXECUTABLE points to another one, if needed.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
@@ -19,7 +21,9 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '../..');
-const { sizes, arrows, noArrows, components, times } = parseArgs(process.argv.slice(2));
+const { sizes, arrows, noArrows, components, times, copies } = parseArgs(
+  process.argv.slice(2),
+);
 if (sizes.length === 0) sizes.push(2000, 5000);
 const FOLDER = 'perf-canvas';
 
@@ -72,6 +76,7 @@ const extras = [
   arrows !== undefined ? `${arrows} arrows` : null,
   noArrows ? 'no arrows' : null,
   components ? 'with components' : null,
+  copies > 0 ? `${copies} screens copied` : null,
   times > 1 ? `median of ${times} runs` : null,
 ].filter(Boolean);
 console.log(
@@ -143,7 +148,7 @@ async function measure(size) {
     },
     [
       FOLDER,
-      perfMappingJson(size, { arrows, components }),
+      perfMappingJson(size, { arrows, components, copies }),
       components ? perfLibraryFiles() : [],
     ],
   );
@@ -277,6 +282,7 @@ function parseArgs(argv) {
     noArrows: false,
     components: false,
     times: 1,
+    copies: 0,
   };
   const count = (flag, raw) => {
     const n = Number(raw);
@@ -288,6 +294,7 @@ function parseArgs(argv) {
     if (arg === '--setas') out.arrows = count(arg, argv[++i]);
     else if (arg === '--sem-setas') out.noArrows = true;
     else if (arg === '--componentes') out.components = true;
+    else if (arg === '--copias') out.copies = count(arg, argv[++i]);
     else if (arg === '--vezes') out.times = Math.max(1, count(arg, argv[++i]));
     else if (arg.startsWith('--')) throw new Error(`unknown option: ${arg}`);
     else if (Number(arg)) out.sizes.push(Number(arg));
