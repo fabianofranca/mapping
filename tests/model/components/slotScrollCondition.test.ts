@@ -77,6 +77,22 @@ describe('scroll by condition: validation', () => {
     );
   });
 
+  it('refuses a condition on a frame grid and on a repeat grid', () => {
+    const grid = { type: 'grid', columns: 2, scroll: SCROLLS };
+    const onFrame = file({ type: 'row' });
+    (onFrame.template as Json).layout = grid;
+    expect(validateComponent(onFrame as never)).toEqual([
+      'template.layout.scroll: scroll is only valid on a slot',
+    ]);
+    const onRepeat = file({ type: 'row' });
+    (onRepeat.template as Json).children = [
+      { type: 'repeat', count: 2, layout: grid, template: { type: 'frame' } },
+    ];
+    expect(validateComponent(onRepeat as never)).toContain(
+      'template.children[0].layout.scroll: scroll is only valid on a slot',
+    );
+  });
+
   it('refuses a malformed condition', () => {
     expect(issues({ type: 'row', scroll: { $eq: 'mode' } })).not.toEqual([]);
   });

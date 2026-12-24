@@ -3434,6 +3434,10 @@
             "reverse": {
               "$ref": "#/$defs/expr_boolean"
             },
+            "scroll": {
+              "description": "formatVersion 4, on a grid slot: as on a row or column slot. A literal boolean, or from formatVersion 8 a boolean expression over the instance's fields.",
+              "$ref": "#/$defs/expr_boolean"
+            },
             "columns": {
               "$ref": "#/$defs/expr_gridTracks"
             },

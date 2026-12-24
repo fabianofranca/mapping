@@ -1667,7 +1667,7 @@ function trackKeysAreValid(value: Rec): boolean {
 }
 
 /** A literal `grid` layout: one track, `gap`, `lineGap`, `padding`, `reverse` and `align`/`justify` in the cell. */
-function checkGridLayout(value: Rec, path: string, out: Ctx): void {
+function checkGridLayout(value: Rec, path: string, out: Ctx, onSlot: boolean): void {
   checkKeys(
     value,
     [
@@ -1689,7 +1689,8 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     'layout',
   );
   checkItemSize(value, path, out, true);
-  checkScroll(value, path, out, true);
+  // A literal on a frame or `repeat` grid was accepted before SC1 (and is ignored); a condition never was.
+  checkScroll(value, path, out, onSlot || !isExprObject(value.scroll));
   for (const key of GRID_REJECTED_WRAP_KEYS)
     if (key in value) add(out, join(path, key), 'not valid in a grid layout');
   if (!trackKeysAreValid(value)) add(out, path, GRID_TRACKS_MESSAGE);
@@ -1707,7 +1708,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
 function checkLayout(value: unknown, path: string, out: Ctx, onSlot = false): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
   if (value.type === 'none') return checkNoneLayout(value, path, out);
-  if (value.type === 'grid') return checkGridLayout(value, path, out);
+  if (value.type === 'grid') return checkGridLayout(value, path, out, onSlot);
   if (value.type === 'column' && value.align === 'baseline')
     add(out, join(path, 'align'), 'baseline is only valid in row');
   const at = join(path, 'type');

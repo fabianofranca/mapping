@@ -67,6 +67,20 @@ describe('component.schema.json', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('accepts layout.scroll on a grid slot, literal or by condition', () => {
+    const at = (scroll: unknown) => ({
+      ...clone(),
+      formatVersion: 8,
+      template: {
+        type: 'frame',
+        children: [{ type: 'slot', layout: { type: 'grid', columns: 2, scroll } }],
+      },
+    });
+    expect(checkSchema(schema, at(true))).toEqual([]);
+    expect(checkSchema(schema, at({ $eq: ['mode', 'scroll'] }))).toEqual([]);
+    expect(checkSchema(schema, at('yes')).length).toBeGreaterThan(0);
+  });
+
   it('rejects an invalid node type', () => {
     const c = clone();
     (c.template as { children: Record<string, unknown>[] }).children[0] = {
