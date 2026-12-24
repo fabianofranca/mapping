@@ -200,6 +200,13 @@
     minmax(0, 1fr);
 }
 
+/* A long one-word key (`leadingIconContentDescription`) stops at the wide column's width, so the value keeps room. */
+.props:has(.props-label-cell > .action-menu) > .props-label-cell {
+  max-width: calc(
+    var(--size-label-col) + var(--control-height-sm) + var(--control-height)
+  );
+}
+
 .props-label {
   padding-top: var(--space-1);
   font: var(--t-text-small);

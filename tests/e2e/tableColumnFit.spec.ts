@@ -32,7 +32,7 @@ async function selectInTree(page: Page, name: string): Promise<void> {
 
 for (const [marking, table] of [
   ['Form', 'attributes'],
-  ['Navigation', 'items'],
+  ['Register', 'parameters'],
 ] as const) {
   test(`the fitted columns of ${table} cut no text`, async ({ page }) => {
     await openFolderProject(page, {
