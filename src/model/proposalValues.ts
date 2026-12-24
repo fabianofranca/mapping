@@ -290,16 +290,29 @@ export function markingFieldsFor(
   });
 }
 
+/** What a mirror takes from its original (decision 10 of #5513): never proposed for the mirror itself. */
+const FOLLOWED_FIELDS: ReadonlySet<string> = new Set([
+  'size',
+  'density',
+  'direction',
+  'drawingMode',
+  'classes',
+]);
+
 /**
  * Compared fields of a container that exists before and after: a change of page is the composite
- * change `page` (`{ pageId, position }`, the `placement` goes inside it).
+ * change `page` (`{ pageId, position }`, the `placement` goes inside it), and a mirror's followed
+ * settings are the original's change.
  */
 export function imageFieldsFor(
-  before: Pick<ProjectContainer, 'pageId'>,
-  after: Pick<ProjectContainer, 'pageId'>,
+  before: Pick<ProjectContainer, 'pageId' | 'mirrorOf'>,
+  after: Pick<ProjectContainer, 'pageId' | 'mirrorOf'>,
 ): readonly string[] {
-  const moved = before.pageId !== after.pageId;
-  return COMPARED_FIELDS.image.filter((f) => f !== (moved ? 'placement' : 'page'));
+  const unused = before.pageId !== after.pageId ? 'placement' : 'page';
+  const mirrored = before.mirrorOf != null && after.mirrorOf != null;
+  return COMPARED_FIELDS.image.filter(
+    (f) => f !== unused && !(mirrored && FOLLOWED_FIELDS.has(f)),
+  );
 }
 
 export function imageField(i: ProjectContainer, field: string): JsonValue | undefined {
@@ -578,6 +591,8 @@ function entityRefs(entity: ChangeEntity, value: JsonValue): ValueRef[] {
     push(out, 'page', str(field(value, 'pageId')));
   } else if (entity === 'image') {
     push(out, 'page', str(field(value, 'pageId')));
+    // Strong: a created mirror requires its created original, and removing an original its mirrors.
+    push(out, 'image', str(field(value, 'mirrorOf')));
   } else if (entity === 'arrow') {
     // Both endpoints are markings that must exist (invariant `arrow-endpoint-missing`).
     push(out, 'marking', str(field(value, 'from')));

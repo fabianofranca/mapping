@@ -96,7 +96,10 @@ function planExport(
     space.kind === 'canvas'
       ? project.pages.find((p) => p.id === space.pageId)
       : undefined;
-  const named = container ?? (page ? { name: page.name, file: null } : null);
+  // A mirror with no name of its own has no file either: the file name comes from its original.
+  const original =
+    container && container.name === null ? mirrorSource(project, container.id) : null;
+  const named = original ?? container ?? (page ? { name: page.name, file: null } : null);
   if (!named) return null;
   return {
     target,

@@ -2040,7 +2040,9 @@ describe('mirror drawing (2,000 markings, 10 mirrors against 10 copies of a scre
           }
           return times;
         },
-        { samples: 41 },
+        // The lowest median of 3 batches per metric: one batch read 1.2× on a CI runner (zoom, 13.89 ms
+        // against 12.68) with the same build passing the rerun.
+        { warmup: 3, samples: 21, rounds: 3 },
       );
       for (const [, , view] of open) view.destroy();
 

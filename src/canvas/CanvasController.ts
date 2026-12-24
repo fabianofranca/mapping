@@ -1556,6 +1556,8 @@ export class CanvasController {
     const files = new Set<string>();
     addFiles(files, this.store.project.value?.containers);
     addFiles(files, this.drawnProject.value?.containers);
+    // A mirror's original off the drawn page may have its file only in the proposal.
+    addFiles(files, this.mirrorView.value?.project.containers);
     if (this.lastBitmapFiles && sameSet(this.lastBitmapFiles, files)) {
       return this.lastBitmapFiles;
     }

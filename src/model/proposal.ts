@@ -61,7 +61,7 @@ import {
 export const PROPOSAL_FORMAT = 'mapping-proposal';
 export const PROPOSAL_FORMAT_VERSION = 4;
 /**
- * Versions read, from 1 to 18: 18 adds the `style` and `iconPack` entities (create, remove, `name` and `values.<key>` /
+ * Versions read, from 1 to 25 (25 adds mirror containers, see its constant): 18 adds the `style` and `iconPack` entities (create, remove, `name` and `values.<key>` /
  * `icons.<name>` changes of the type styles and icon packs, stage #4147) and the annotation's `style` field (and a
  * `style` in the value of a created or removed annotation), and is only written when the proposal carries one (it
  * includes what 17 and the earlier ones have); an earlier file with them is refused; 17 adds the `perspective` entity (create, remove, `name` and `items.<rootId>`
@@ -102,6 +102,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+  25,
 ] as const;
 
 /**
@@ -428,6 +429,45 @@ export const PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION = 23;
  */
 export const PROPOSAL_WEIGHT_FILL_FORMAT_VERSION = 24;
 
+/**
+ * Proposal version that carries the mirror containers (schema v36, stage #5513; provisional, 25 after the weight
+ * fill's 24, the closing renumbers): the `mirrorOf` in the value of a created or removed container. An earlier
+ * reader would drop the key of a created mirror without a trace (leaving a container with no file and no
+ * background), so only 25 represents it ("a mirror container only exists in formatVersion 25 or later");
+ * creation and revision write it only when a created or removed container carries the key. 25 includes what the
+ * earlier ones have and never goes down. Gate of every reader: this constant.
+ */
+export const PROPOSAL_MIRRORS_FORMAT_VERSION = 25;
+
+function hasMirrorOf(value: JsonValue): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const { mirrorOf } = value as Readonly<Record<string, JsonValue>>;
+  return typeof mirrorOf === 'string' && mirrorOf !== '';
+}
+
+/** Does the proposal carry a mirror container (so that only `formatVersion` 25 represents it)? */
+export function usesMirrors(changes: readonly Change[]): boolean {
+  return changes.some(
+    (c) => c.entity === 'image' && (hasMirrorOf(c.to) || hasMirrorOf(c.from)),
+  );
+}
+
+/** Mirrors exist from formatVersion 25: an earlier file with `mirrorOf` is refused. */
+function checkMirrorsVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_MIRRORS_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesMirrors([c])) {
+      add(
+        ['changes', i, 'entity'],
+        `a mirror container only exists in formatVersion ${PROPOSAL_MIRRORS_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 const CHILD_LAYOUT_FIELDS: readonly string[] = ['align', 'justify', 'weight', 'span'];
 
 function hasWeightFill(value: JsonValue): boolean {
@@ -671,11 +711,14 @@ function iconsOrKeptVersion(
   return keptOrColumnsVersion(changes, current);
 }
 
-/** 24 (`weightFill`), then 23 (the child's own layout). */
+/** 25 (mirror containers), 24 (`weightFill`), then 23 (the child's own layout). */
 function layoutVersionFor(
   changes: readonly Change[],
   current: number,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_MIRRORS_FORMAT_VERSION || usesMirrors(changes)) {
+    return PROPOSAL_MIRRORS_FORMAT_VERSION;
+  }
   if (current === PROPOSAL_WEIGHT_FILL_FORMAT_VERSION || usesWeightFill(changes)) {
     return PROPOSAL_WEIGHT_FILL_FORMAT_VERSION;
   }
@@ -685,7 +728,7 @@ function layoutVersionFor(
   return undefined;
 }
 
-/** 24 (`weightFill`), 23 (the child's own layout), then 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+/** 25 (mirrors), 24 (`weightFill`), 23 (the child's own layout), then 21 (merge edit, only kept), 19 (reviewers, only kept), 18 (styles), 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
 function newestVersionFor(
   changes: readonly Change[],
   current: number,
@@ -1865,10 +1908,11 @@ export const proposalSchema = z
         z.literal(22),
         z.literal(23),
         z.literal(24),
+        z.literal(25),
       ],
       {
         error:
-          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 or 24',
+          'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 or 25',
       },
     ),
     id: proposalId,
@@ -1967,6 +2011,7 @@ export const proposalSchema = z
     checkLayerIconsVersion(p, add);
     checkChildLayoutVersion(p, add);
     checkWeightFillVersion(p, add);
+    checkMirrorsVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

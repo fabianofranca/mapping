@@ -61,6 +61,7 @@ import type { Spec, SpecAnnotationType } from './spec';
 import { expandTokenCompletion } from './specCompletion';
 import { expandTokenSuggestions } from './specSuggestions';
 import { fieldOf, findTypeInSpec } from './specLookup';
+import { updateById } from './project';
 import { projectIndex } from './projectIndex';
 import { renamedInChange, type RenamedName } from './renamedNames';
 import type {
@@ -394,9 +395,10 @@ function fileSwap(
 }
 
 /**
- * The mirrors that only the follow resizes, because their original's file was swapped and the proposal has no
- * change for them (created after it): their markings the proposal left as they were are converted to the new
- * pixels, and the mirror keeps its displayed width.
+ * The mirrors resized by the follow, because their original's file was swapped and the proposal has no `size`
+ * change for a mirror: their markings the proposal left as they were are converted to the new pixels (with the
+ * waypoints between them, in `perspectives` too), and the mirror keeps its displayed width, or the placement
+ * the proposal gave it.
  */
 function followSwappedFiles(
   p: Project,
@@ -417,9 +419,28 @@ function followSwappedFiles(
       return old !== undefined && sameRect(old.rect, m.rect);
     });
     const ids = new Set(unchanged.map((m) => m.id));
-    next = rescaledMirrorSpace(next, c.id, swap.now, ids, minSizeOf);
+    const resized = rescaledMirrorSpace(next, c.id, swap.now, ids, minSizeOf);
+    next = keepProposedPlacement(resized, before.containers.get(c.id)!, c);
   }
   return next;
+}
+
+/** A placement the proposal changed already counts the new size: it is not scaled a second time. */
+function keepProposedPlacement(
+  resized: Project,
+  old: ProjectContainer,
+  proposed: ProjectContainer,
+): Project {
+  const { x, y, scale } = proposed.placement;
+  const was = old.placement;
+  if (x === was.x && y === was.y && scale === was.scale) return resized;
+  return {
+    ...resized,
+    containers: updateById(resized.containers, proposed.id, (c) => ({
+      ...c,
+      placement: proposed.placement,
+    })),
+  };
 }
 
 function sameSize(a: ProjectContainer, b: ProjectContainer): boolean {
@@ -957,7 +978,6 @@ export function patchProject(
     p,
     {
       ...draft,
-      perspectives: [],
       containers: [...maps.image.values()] as ProjectContainer[],
       markings,
       arrows,
@@ -1027,6 +1047,8 @@ export function patchProject(
       markings,
       arrows,
       annotations,
+      // The waypoints of a mirror the follow resized are in its new pixels.
+      perspectives: swapped.perspectives,
     },
     changes,
     maps,
