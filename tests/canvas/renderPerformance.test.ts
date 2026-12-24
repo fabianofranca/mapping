@@ -7,6 +7,8 @@ import {
   ComponentLayerRenderer,
   type LayerDrawing,
 } from '../../src/canvas/components/componentLayer';
+import { ImageRenderer } from '../../src/canvas/renderers/images';
+import { duplicateItems } from '../../src/model/pasteItems';
 import { renderScene } from '../../src/canvas/components/renderScene';
 import * as instantiateModule from '../../src/model/components/instantiate';
 import {
@@ -36,6 +38,8 @@ import {
   renameMarking,
   removeMarking,
   createDrawingCache,
+  imageCanvasRect,
+  setContainerPlacement,
   loadSpecComponents,
   parseSpec,
   projectIndex,
@@ -58,7 +62,11 @@ import { textMeasurer } from '../../src/store/textMeasure';
 import { createEditorUi, setEditing } from '../../src/store/ui';
 import { setCanvasFilter } from '../../src/store/canvasFilter';
 import { M3_SCREEN } from '../../viewer/samples/samplesMaterial3';
-import { libraryOption } from '../model/scenarioProject';
+import {
+  libraryOption,
+  material3Catalog,
+  scenarioProject,
+} from '../model/scenarioProject';
 import { SPEC_ID, SPEC_JSON, testCatalog } from '../model/componentFixtures';
 import { emptyProject } from '../model/fixtures';
 import { propose } from '../model/proposalFixtures';
@@ -67,7 +75,7 @@ import { openHarness } from '../store/proposalHarness';
 import { buildLargeTypedProject } from '../model/largeTypedProject';
 import { buildLargeProject } from '../model/largeProject';
 import { material3Spec } from '../storage/packageFixture';
-import { componentSources, installFakeCanvas } from './harness';
+import { componentSources, editorFor, frameOf, installFakeCanvas } from './harness';
 import { openWholeProject, wholeProject } from './wholeProjectScenario';
 import {
   expectBelow,
@@ -1814,6 +1822,240 @@ describe('a preview frame that moves one screen of a page of 120 screens and 150
       }
       times.sort((a, b) => a - b);
       expect(times[4] as number).toBeLessThanOrEqual(8);
+    },
+  );
+});
+
+// Stage #5513, decision 21: ten mirrors of a screen against ten copies of it (the states of a screen, as
+// they are made today), on the 2,000-marking project with the components screen. At renderer level, since
+// mirrors are not wired into the controller yet; the copies' outlines and names are left out, so the copies
+// cost less here than in the app.
+describe('mirror drawing (2,000 markings, 10 mirrors against 10 copies of a screen)', () => {
+  const WIDTH = 1280;
+  const HEIGHT = 800;
+
+  interface Scene {
+    readonly project: Project;
+    readonly drawings: ReadonlyMap<string, LayerDrawing>;
+    readonly placements: ReadonlyMap<string, Project['containers'][number]['placement']>;
+    readonly mirrors: ReadonlyMap<string, string>;
+    /** The same drawings with one of the original's redone, as an edit of its marking leaves them. */
+    readonly edited: ReadonlyMap<string, LayerDrawing>;
+  }
+
+  function sceneOf(
+    project: Project,
+    originalId: string,
+    mirrors: ReadonlyMap<string, string>,
+  ): Scene {
+    const drawings = createDrawingCache()(
+      project,
+      material3Catalog(),
+      approximateMeasurer,
+      0,
+      'untitled',
+    );
+    const target = [...drawings.values()].find((d) => d.containerId === originalId);
+    if (!target) throw new Error('fixture');
+    return {
+      project,
+      drawings,
+      placements: new Map(project.containers.map((c) => [c.id, c.placement])),
+      mirrors,
+      edited: new Map(drawings).set(target.markingId, { ...target }),
+    };
+  }
+
+  function scenes(): { base: Scene; mirrored: Scene; copied: Scene } {
+    const base = scenarioProject({ size: 2000, backgrounds: true, components: true });
+    const original = base.containers[0];
+    if (!original) throw new Error('fixture');
+    let copied = base;
+    let id = 0;
+    const ids = { newId: () => `copy-${id++}` };
+    for (let i = 0; i < 10; i++) {
+      copied = duplicateItems(
+        copied,
+        [{ kind: 'i', id: original.id }],
+        ids,
+        new Map(),
+      ).project;
+    }
+    // The mirrors stand where the copies do, with no marking of their own.
+    let mirrored = base;
+    const mirrors = new Map<string, string>();
+    for (const [i, copy] of copied.containers.slice(base.containers.length).entries()) {
+      mirrored = addBackgroundContainer(mirrored, {
+        id: `MIRROR${i}`,
+        width: original.width,
+        height: original.height,
+        background: '#FFFFFF',
+      });
+      mirrored = setContainerPlacement(mirrored, `MIRROR${i}`, copy.placement);
+      mirrors.set(`MIRROR${i}`, original.id);
+    }
+    return {
+      base: sceneOf(base, original.id, new Map()),
+      mirrored: sceneOf(mirrored, original.id, mirrors),
+      copied: sceneOf(copied, original.id, new Map()),
+    };
+  }
+
+  /** The images and components layers on a stage, framed on the whole project (Fit all). */
+  function openScene(scene: Scene, mirrors: ReadonlyMap<string, string> | null) {
+    const stage = new Konva.Stage({
+      container: document.createElement('div'),
+      width: WIDTH,
+      height: HEIGHT,
+    });
+    const imageLayer = new Konva.Layer({ listening: false });
+    const componentLayer = new Konva.Layer({ listening: false });
+    stage.add(imageLayer, componentLayer);
+    const images = new ImageRenderer(imageLayer);
+    const components = new ComponentLayerRenderer(componentLayer);
+    if (mirrors) components.setMirrors(mirrors);
+    const frame = frameOf(editorFor(scene.project));
+    const boxes = scene.project.containers.map((c) => imageCanvasRect(c, c.placement));
+    const fit = Math.min(
+      WIDTH / Math.max(...boxes.map((b) => b.x + b.width)),
+      HEIGHT / Math.max(...boxes.map((b) => b.y + b.height)),
+    );
+    let view = { x: 0, y: 0, scale: fit };
+    const area = (): Rect => ({
+      x: -view.x / view.scale,
+      y: -view.y / view.scale,
+      width: WIDTH / view.scale,
+      height: HEIGHT / view.scale,
+    });
+    const paint = (): void => {
+      images.render({ ...frame, viewport: view, ...(mirrors ? { mirrors } : {}) });
+      imageLayer.draw();
+      componentLayer.draw();
+    };
+    const render = (drawings: Scene['drawings']): void => {
+      components.render(drawings, () => true, scene.placements, view.scale, area());
+      paint();
+    };
+    return {
+      components,
+      first: () => render(scene.drawings),
+      edit: render,
+      /** Pan and zoom: the view changes and nothing of the project does. */
+      move(x: number, y: number, zoom: number): void {
+        view = { x, y, scale: fit * zoom };
+        stage.position({ x, y });
+        stage.scale({ x: view.scale, y: view.scale });
+        components.reveal(area(), view.scale);
+        components.setZoom(view.scale);
+        paint();
+      },
+      nodes: () =>
+        imageLayer.find(() => true).length + componentLayer.find(() => true).length,
+      destroy: () => stage.destroy(),
+    };
+  }
+
+  const timed = (run: () => void): number => {
+    const start = performance.now();
+    run();
+    return performance.now() - start;
+  };
+
+  beforeAll(() => {
+    installFakeCanvas();
+    // The layers are drawn by hand (`draw`): Konva's own frames do not run.
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('without mirrors creates no node and no shape; with them, one shape each and no more nodes than copies', () => {
+    const { base, mirrored, copied } = scenes();
+    const plain = openScene(base, null);
+    plain.first();
+    const empty = openScene(base, new Map());
+    empty.first();
+    expect(empty.nodes()).toBe(plain.nodes());
+    expect(empty.components.mountedCount).toBe(plain.components.mountedCount);
+
+    const mirrors = openScene(mirrored, mirrored.mirrors);
+    mirrors.first();
+    const copies = openScene(copied, null);
+    copies.first();
+    // Ten times the original's drawings are mounted by the copies and by no mirror.
+    const perScreen = (copies.components.size - plain.components.size) / 10;
+    expect(perScreen).toBeGreaterThan(0);
+    expect(mirrors.components.size).toBe(plain.components.size);
+    expect(mirrors.components.mountedCount).toBe(plain.components.mountedCount);
+    expect(mirrors.nodes()).toBeLessThanOrEqual(copies.nodes());
+    for (const scene of [plain, empty, mirrors, copies]) scene.destroy();
+  }, 60_000);
+
+  budgetIt(
+    'costs at most 1.1× the copies in every frame, and the edit of the original fits in 16 ms',
+    { ...BUDGET_OPTIONS, timeout: 300_000 },
+    () => {
+      const { mirrored, copied } = scenes();
+      const kinds = [
+        ['mirrors', mirrored, mirrored.mirrors],
+        ['copies', copied, null],
+      ] as const;
+
+      const first = measureRounds(
+        () => {
+          const times: Record<string, number> = {};
+          for (const [kind, scene, mirrors] of kinds) {
+            const open = openScene(scene, mirrors);
+            times[kind] = timed(() => open.first());
+            open.destroy();
+          }
+          return times;
+        },
+        { warmup: 1, samples: 5 },
+      );
+
+      const open = kinds.map(
+        ([kind, scene, mirrors]) => [kind, scene, openScene(scene, mirrors)] as const,
+      );
+      for (const [, , view] of open) view.first();
+      let step = 0;
+      const rest = measureRounds(() => {
+        step++;
+        const odd = step % 2;
+        const times: Record<string, number> = {};
+        for (const [kind, scene, view] of open) {
+          times[`${kind} pan`] = timed(() => view.move(odd * -200, odd * -100, 1));
+          times[`${kind} zoom`] = timed(() => view.move(0, 0, odd ? 1.5 : 1));
+          view.move(0, 0, 1);
+          times[`${kind} edit`] = timed(() =>
+            view.edit(odd ? scene.edited : scene.drawings),
+          );
+        }
+        return times;
+      });
+      for (const [, , view] of open) view.destroy();
+
+      const measured: Record<string, number> = {
+        'mirrors first': first['mirrors'] ?? Number.NaN,
+        'copies first': first['copies'] ?? Number.NaN,
+        ...rest,
+      };
+      for (const metric of ['first', 'pan', 'zoom', 'edit']) {
+        const mirrors = measured[`mirrors ${metric}`] ?? Number.NaN;
+        const copies = measured[`copies ${metric}`] ?? Number.NaN;
+        console.info(`[perf] mirror bench ${metric}: copies ${copies.toFixed(3)} ms`);
+        expectBelow(mirrors, copies * 1.1, metric);
+      }
+      // The absolute limit follows the speed of the runner; the ratios above compare on the same one.
+      expectBelowCalibrated(
+        measured['mirrors edit'] ?? Number.NaN,
+        RENDER_BUDGET_MS,
+        measureRunner(),
+        'edit frame',
+      );
     },
   );
 });
