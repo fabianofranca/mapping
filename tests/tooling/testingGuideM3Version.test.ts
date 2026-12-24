@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 const guide = readFileSync('docs/TESTING.md', 'utf8');
 const spec = JSON.parse(
   readFileSync('libraries/material3-compose/material3-compose.spec.json', 'utf8'),
-) as { version: number };
+) as { version: number; layers: { annotationTypes: unknown[] }[] };
 const row = (id: string): string => {
   const line = guide.split('\n').find((l) => l.startsWith(`| ${id} |`));
   if (!line) throw new Error(`row ${id} missing`);
@@ -23,7 +23,8 @@ describe('R3.10 to R3.17 of the guide follow the Material 3 (Compose) package ve
   const v = spec.version;
 
   it('R3.10 shows the package version in the window and in the row', () => {
-    expect(row('R3.10')).toContain(`"v${v} · 51 type(s)`);
+    const types = spec.layers.reduce((n, l) => n + l.annotationTypes.length, 0);
+    expect(row('R3.10')).toContain(`"v${v} · ${types} type(s)`);
     expect(row('R3.10')).toContain(
       `"v${v} · 4 layer(s): Layout, Content, Components, Flow"`,
     );
