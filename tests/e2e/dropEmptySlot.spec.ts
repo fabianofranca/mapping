@@ -14,7 +14,16 @@ async function markings(page: Page): Promise<Disk['markings']> {
   const raw = await page.evaluate(async (folder) => {
     const root = await navigator.storage.getDirectory();
     const dir = await root.getDirectoryHandle(folder);
-    return (await (await dir.getFileHandle('mapping.json')).getFile()).text();
+    const handle = await dir.getFileHandle('mapping.json');
+    // A save that lands between getFile() and text() makes the read fail with NotReadableError.
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await (await handle.getFile()).text();
+      } catch (error) {
+        if (attempt === 20) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
   }, FOLDER);
   return (JSON.parse(raw) as Disk).markings;
 }

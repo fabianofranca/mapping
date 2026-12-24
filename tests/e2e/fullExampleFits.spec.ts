@@ -16,5 +16,10 @@ test('the full example opens with nothing in Incomplete', async ({ page }) => {
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await enterEdit(page);
   await page.keyboard.press('Control+Shift+5');
-  await expect(page.getByText('No incomplete annotations.')).toBeVisible();
+  // On failure, the message carries the screen's text: the list of what did not fit.
+  await expect(page.getByText('No incomplete annotations.'))
+    .toBeVisible()
+    .catch(async (error: unknown) => {
+      throw new Error(`${String(error)}\n${await page.locator('body').innerText()}`);
+    });
 });
