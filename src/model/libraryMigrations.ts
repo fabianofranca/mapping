@@ -21,6 +21,7 @@ import {
   isEmptyValue,
   type ConvertOptions,
 } from './typed';
+import { styleLinkedValue, styleOf } from './styleResolve';
 import { withStyles } from './styles';
 import type {
   Annotation,
@@ -617,6 +618,16 @@ function simpleFieldIn(
     : null;
 }
 
+/** A linked field stored empty that its style sets is not empty (`resolvedValues`): filling it would override it. */
+function followsStyle(
+  p: Project,
+  a: Annotation,
+  field: SpecSimpleColumn | null,
+): boolean {
+  const style = field ? styleOf(p, a) : undefined;
+  return !!style && !!field && styleLinkedValue(style, field) !== undefined;
+}
+
 function fillField(
   p: Project,
   specId: string,
@@ -626,9 +637,12 @@ function fillField(
   const target = parseTarget(step.field);
   const field = simpleFieldIn(next, step.type, target);
   const losses: MigrationLoss[] = [];
+  // A style sets top-level fields only: a row's or an object's cell never follows one.
+  const linked = target.parents.length === 0 ? field : null;
   return mapAnnotations(p, specId, step.type, losses, (a) =>
     editCells(a.values ?? {}, target, (value, rowId) => {
-      if (isEmptyValue(value)) return { set: step.default };
+      if (isEmptyValue(value))
+        return followsStyle(p, a, linked) ? undefined : { set: step.default };
       // Only what is worth nothing in the field's type is replaced; `unknown-option` stays pending.
       if (field && checkSimpleValue(field, value as JsonValue) === 'invalid-value') {
         losses.push({

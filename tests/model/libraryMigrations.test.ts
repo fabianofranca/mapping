@@ -487,6 +487,23 @@ describe('fill-field', () => {
       ],
     });
 
+  it('a linked field that follows its style is not empty: it stays following it', () => {
+    let p = libProject(libSpec(1), [
+      { id: 'B1', type: 'button', values: { size: null } },
+      { id: 'B2', type: 'button', values: { size: null } },
+    ]);
+    const type = annotationOf(p, 'B1').type!;
+    p = {
+      ...p,
+      styles: [{ id: 'st1', name: 'Big', type, values: { size: 7 } }],
+      annotations: p.annotations.map((a) => (a.id === 'B1' ? { ...a, style: 'st1' } : a)),
+    };
+    const out = run(p, nextFill(1));
+    expect(valuesOf(out.project, 'B1').size).toBeNull();
+    expect(valuesOf(out.project, 'B2').size).toBe(1);
+    expect(out.steps[0]).toMatchObject({ annotations: 1, values: 1 });
+  });
+
   it('empty or absent gets the default; a valid value stays', () => {
     let p = libProject(libSpec(1), [
       { id: 'B1', type: 'button', values: { size: null } },

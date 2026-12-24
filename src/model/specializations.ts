@@ -371,6 +371,8 @@ export function specializationRemovalImpact(
 }
 
 export interface SpecUpdateImpact {
+  /** The project after the update and its migrations: where the items the steps create exist. */
+  readonly after: Project;
   /** Layers that will be created. */
   readonly addedLayers: readonly SpecLayer[];
   /** Project layers that become free (disappeared in the new version). */
@@ -515,6 +517,7 @@ export function specializationUpdateImpact(
   );
   const missing = applied ? missingMigrations(applied, spec) : [];
   return {
+    after,
     addedLayers: spec.layers.filter((l) => !current.has(l.id)),
     freedLayers,
     brokenRefs: countBrokenRefs(p, after),
