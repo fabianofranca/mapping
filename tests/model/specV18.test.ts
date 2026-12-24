@@ -107,7 +107,7 @@ describe('formatVersion 18: version and shape', () => {
     expect(SPEC_FORMAT_VERSION).toBe(49);
     expect(SPEC_FORMAT_VERSIONS).toContain(17);
     expect(SPEC_FORMAT_VERSIONS).toContain(18);
-    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(48);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(49);
   });
 
   it('the role lists are the contract of the phase', () => {

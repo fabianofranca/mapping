@@ -55,7 +55,7 @@ const noticesWithSheet = (): { type: string; field?: string; notice: SpecNotice 
 
 describe('Material 3 (Compose): the library without sheets (decision 14 of #1079, decision 36 of #5492)', () => {
   it('is formatVersion 49 (no sheets) and at least version 25 (each epic that changes the library raises it; the number is not fixed here)', () => {
-    expect(spec.formatVersion).toBe(48);
+    expect(spec.formatVersion).toBe(49);
     expect(spec.version).toBeGreaterThanOrEqual(25);
   });
 

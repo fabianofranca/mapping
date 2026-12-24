@@ -166,7 +166,7 @@ describe('weight fill in the agent docs (specialization 47)', () => {
     expect(SKILL).toContain('`{weightFill}`');
     expect(SKILL).toContain('fill = false');
     expect(SKILL).toMatch(/^- `formatVersion` 47 /m);
-    expect(SKILL).toContain('The current format version is 48.');
+    expect(SKILL).toContain('The current format version is 49.');
   });
 
   it('the guide gives `layout.weightFill`, the property and the version line', () => {
@@ -174,11 +174,11 @@ describe('weight fill in the agent docs (specialization 47)', () => {
       '`{ parent, align?, justify?, weight?, weightFill?, span?, code? }`',
     );
     expect(GUIDE).toContain('"property": "weightFill"');
-    expect(GUIDE).toContain('The current format version is 48');
+    expect(GUIDE).toContain('The current format version is 49');
   });
 
   it('SPEC-FORMAT.md describes the placeholder, its values and the version', () => {
-    expect(FORMAT).toContain('# Specialization format (`formatVersion` 1 to 48)');
+    expect(FORMAT).toContain('# Specialization format (`formatVersion` 1 to 49)');
     expect(FORMAT).toContain('**`{weightFill}` (v47');
     expect(FORMAT).toContain('Modifier.weight(1f, fill = false)');
     expect(FORMAT).toContain('`only allowed with formatVersion 47`');
@@ -212,12 +212,12 @@ describe('migration steps that create markings in the agent docs (specialization
   it('the skill teaches the three steps and the version', () => {
     for (const step of STEPS) expect(SKILL).toContain(step);
     expect(SKILL).toMatch(/^- `formatVersion` 49 /m);
-    expect(SKILL).toContain('The current format version is 48.');
+    expect(SKILL).toContain('The current format version is 49.');
   });
 
   it('the guide gives the three steps to evolve a library and the current version', () => {
     for (const step of STEPS) expect(GUIDE).toContain(`"op": "${step}"`);
-    expect(GUIDE).toContain('The current format version is 48');
+    expect(GUIDE).toContain('The current format version is 49');
   });
 
   it('SPEC-FORMAT.md describes the steps, their table rows and the gate', () => {
