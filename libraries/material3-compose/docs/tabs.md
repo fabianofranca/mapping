@@ -63,7 +63,8 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **How the drawing follows Compose**
 
 - The row hugs the height of its tabs (at least 48) over the `surface` background (`containerColor` replaces it), with the 1 divider in `outline-variant` at the bottom; every tab is stretched to the tallest one, as in `TabRowImpl`.
-- Fixed rows split the width equally. Scrollable rows start 52 in (`edgePadding`) and give each tab the width of its content, at least 90 (`minTabWidth`).
+- Fixed rows split the width equally, as `tabRowWidth / tabCount` (`TabRow.kt` line 447).
+- Scrollable rows scroll (`Modifier.horizontalScroll(…).clipToBounds()`, lines 570 to 606): they are inset `edgePadding` (empty: 52) on both sides and give each tab the width of its content, at least `minTabWidth` (empty: 90), even past the box, where they are clipped.
 - The row offers to its tabs the indicator (`primary` or `secondary`), the content color (`primary` on primary rows, `on-surface` on secondary ones, or `contentColor`), `selectedTabIndex` and `interaction`. Every tab, selected or not, takes the content color, as `Tab` does without `unselectedContentColor`.
 - `selectedTabIndex` (0 is the first tab) chooses the selected tab whatever the `selected` field of the tabs says; empty follows the fields.
 
@@ -77,7 +78,7 @@ The field chooses the resting appearance of a state; it does not go into the `co
 
 **What still differs from Compose**
 
-- No scrolling (`scrollState`), no animated indicator and no shift that centers the selected tab: in the scrollable rows, what goes past the width is cut off.
+- There is no scroll position (`scrollState`), no animated indicator and no shift that centers the selected tab: in the scrollable rows, the clip only hides what goes past the width.
 - No `badge` over the icon and no free-content `Tab`.
 - The interaction states are still frames: no animated ripple and no focus ring.
 

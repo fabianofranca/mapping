@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 7,
+  "formatVersion": 8,
   "id": "tab",
   "name": "Tab",
   "description": "One tab of a tab row: the icon above the text (48 with one of them, 72 with both, taller when the label wraps); the selected one carries the indicator of its row (3 the width of the content on a primary row, 2 the width of the tab on a secondary one).",
@@ -9,13 +9,7 @@
     "height": 72
   },
   "sizing": {
-    "width": {
-      "$if": {
-        "$eq": ["$slot.scrollable", "yes"]
-      },
-      "then": "hug",
-      "else": "fill"
-    },
+    "width": "fill",
     "height": "hug"
   },
   "preview": {
@@ -26,22 +20,11 @@
   "template": {
     "type": "frame",
     "name": "tab",
-    "width": {
-      "$if": {
-        "$eq": ["$slot.scrollable", "yes"]
-      },
-      "then": "hug",
-      "else": "fill"
-    },
+    "width": "fill",
     "height": "hug",
     "minWidth": {
-      "$if": {
-        "$eq": ["$slot.scrollable", "yes"]
-      },
-      "then": {
-        "$field": "$slot.minTabWidth",
-        "default": 90
-      }
+      "$field": "$slot.minTabWidth",
+      "default": 0
     },
     "minHeight": {
       "$if": {

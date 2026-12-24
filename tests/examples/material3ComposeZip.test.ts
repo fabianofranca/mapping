@@ -57,5 +57,7 @@ describe('zip of the Material 3 (Compose) library', () => {
     });
     expect(report.errors.map((i) => `${i.file} ${i.path} ${i.message}`)).toEqual([]);
     expect(report.ok).toBe(true);
-  }, 30_000);
+    // Validating the whole library takes ~5 s alone and went over 30 s on a loaded CI runner
+    // with coverage.
+  }, 90_000);
 });

@@ -70,5 +70,5 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **What still differs from Compose**
 
 - `SpaceAround` and `SpaceEvenly` become `space-around` and `space-evenly` of the `justify`.
-- `verticalScroll` only shows in the label: scrolling is not drawn.
-- As in Compose (`RowColumnMeasurePolicy.kt` lines 123 to 135), a child that does not fit is shrunk to the space left (a 300 dp child in a 200 dp Column measures 200) and the children's `weight` (a key of the child marking) shares that space. Scrolling does not exist: what still goes past the box is cut (`clip: true`).
+- With `verticalScroll` `true` the slot scrolls, as `Modifier.verticalScroll(rememberScrollState())`: the children keep their heights and nothing is cut to the space left. There is no scroll position: the clip only hides what goes past the box.
+- As in Compose (`RowColumnMeasurePolicy.kt` lines 123 to 135), a child that does not fit is shrunk to the space left (a 300 dp child in a 200 dp Column measures 200) and the children's `weight` (a key of the child marking) shares that space. Without `verticalScroll`, what still goes past the box is cut (`clip: true`).
