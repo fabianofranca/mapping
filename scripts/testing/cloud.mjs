@@ -512,7 +512,9 @@ async function rejectMissingPath(apoioDir, targetPath, cancel) {
   } catch {
     // No picker open: the path error is what matters.
   }
-  throw new Error(`nonexistent path '${targetPath}': no file there; check where it is now`);
+  throw new Error(
+    `nonexistent path '${targetPath}': no file there; check where it is now`,
+  );
 }
 
 /**
