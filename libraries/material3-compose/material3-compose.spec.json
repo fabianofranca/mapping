@@ -3,7 +3,7 @@
   "formatVersion": 49,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
-  "version": 28,
+  "version": 29,
   "description": "Material Design 3 (baseline, light and dark theme) for Jetpack Compose, with each type's composable in `code`. The symbols and parameters come from the androidx code at compose.material3 version 1.4.0 (commit 5113b82a4ed6416d6344efa50e41db8cb65928ff). Conventions: the slots (lambdas) of each composable are described in `notes`; size comes from width, height and weight; icons come from the library's own set, the full Material Icons Filled set that the `icon` fields choose from (the ones androidx puts in Icons.AutoMirrored flip in rtl); the reading direction and the anchor draw the tooltip (with its arrow), the badge and the menu anchored; the remote image uses the app's image loader; the Scaffold places each child in the right slot by its type.",
   "platforms": [
     {
@@ -36207,7 +36207,7 @@
                 "PrimaryScrollableTabRow",
                 "SecondaryScrollableTabRow"
               ],
-              "description": "primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52)."
+              "description": "primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and an edge padding of 52 on both sides)."
             },
             {
               "key": "interaction",
@@ -43772,7 +43772,7 @@
     },
     {
       "from": 23,
-      "to": 28,
+      "to": 29,
       "steps": [
         {
           "op": "fields-to-children",
@@ -45352,7 +45352,7 @@
     },
     {
       "from": 24,
-      "to": 28,
+      "to": 29,
       "steps": [
         {
           "op": "fields-to-children",
@@ -46932,7 +46932,7 @@
     },
     {
       "from": 25,
-      "to": 28,
+      "to": 29,
       "steps": [
         {
           "op": "fields-to-children",
@@ -48512,7 +48512,7 @@
     },
     {
       "from": 26,
-      "to": 28,
+      "to": 29,
       "steps": [
         {
           "op": "fields-to-children",

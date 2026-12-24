@@ -848,7 +848,8 @@ function pagerAxesOf(
 ): ReadonlyMap<string, 'x' | 'y'> {
   const axes = new Map<string, 'x' | 'y'>();
   for (const slot of componentSlots(component)) {
-    if (slot.layout?.itemSize === undefined && slot.layout?.scroll !== true) continue;
+    // `scroll` is absent or `false` (no scroll), `true` or a condition: only the resolved layout says which.
+    if (slot.layout?.itemSize === undefined && !slot.layout?.scroll) continue;
     const layout = resolveSlotLayout(slot, values, component.formatVersion);
     const scrolled = slotScrollAxis(layout);
     if (scrolled !== undefined) axes.set(slotKey(slot), scrolled);

@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 5,
+  "formatVersion": 8,
   "id": "column",
   "name": "Column",
   "description": "Compose column: children stack in order, with verticalArrangementSpacedBy, padding and alignments of the fields.",
@@ -272,6 +272,9 @@
               "SpaceEvenly": "space-evenly"
             },
             "default": "start"
+          },
+          "scroll": {
+            "$eq": ["verticalScroll", "true"]
           }
         },
         "clip": true

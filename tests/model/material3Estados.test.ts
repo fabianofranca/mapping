@@ -280,14 +280,14 @@ describe('update from the previous library version to the new one', () => {
     // these tests compare do not change
     expect(
       (spec.migrations ?? [])
-        .filter((m) => m.to !== 23 && m.to !== 28)
+        .filter((m) => m.to !== 23 && m.to !== 29)
         .flatMap((m) => m.steps.map((s) => `${s.op}:${'type' in s ? s.type : ''}`)),
     ).toEqual(
       Array(5)
         .fill(['fill-field:slider', 'fill-field:slider', 'fill-field:slider'])
         .flat(),
     );
-    // the B1 migrations of #5493 (to 28) move the weights to the marking and rename keys: covered by material3ComposeNames
+    // the B1 migrations of #5493 (to 29) move the weights to the marking and rename keys: covered by material3ComposeNames
     // the icon-field migration (22 to 23) is the only other entry, one `map-values` step per icon field
     expect(
       (spec.migrations ?? []).filter((m) => m.from === 22 && m.to === 23),

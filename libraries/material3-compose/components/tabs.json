@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 7,
+  "formatVersion": 8,
   "id": "tabs",
   "name": "Tabs",
   "description": "Row of tabs: the tabs are its child markings (`tab` or `leading-icon-tab`), which give the row its height; fixed rows split the width equally, scrollable ones have a 52 inset and tabs of at least 90.",
@@ -60,7 +60,23 @@
           "align": "stretch",
           "padding": [
             0,
-            0,
+            {
+              "$if": {
+                "$or": [
+                  {
+                    "$eq": ["composable", "PrimaryScrollableTabRow"]
+                  },
+                  {
+                    "$eq": ["composable", "SecondaryScrollableTabRow"]
+                  }
+                ]
+              },
+              "then": {
+                "$field": "edgePadding",
+                "default": 52
+              },
+              "else": 0
+            },
             0,
             {
               "$if": {
@@ -79,7 +95,17 @@
               },
               "else": 0
             }
-          ]
+          ],
+          "scroll": {
+            "$or": [
+              {
+                "$eq": ["composable", "PrimaryScrollableTabRow"]
+              },
+              {
+                "$eq": ["composable", "SecondaryScrollableTabRow"]
+              }
+            ]
+          }
         },
         "provide": {
           "indicator": {
@@ -111,8 +137,20 @@
             "else": "no"
           },
           "minTabWidth": {
-            "$field": "minTabWidth",
-            "default": 90
+            "$if": {
+              "$or": [
+                {
+                  "$eq": ["composable", "PrimaryScrollableTabRow"]
+                },
+                {
+                  "$eq": ["composable", "SecondaryScrollableTabRow"]
+                }
+              ]
+            },
+            "then": {
+              "$field": "minTabWidth",
+              "default": 90
+            }
           },
           "selectedTabIndex": {
             "$field": "selectedTabIndex"

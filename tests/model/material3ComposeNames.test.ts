@@ -38,14 +38,14 @@ const WEIGHT_TYPES = [
 ];
 
 describe('Material 3 names (B1): version and format', () => {
-  it('is written at the child markings format version, at library version 28', () => {
+  it('is written at the child markings format version, at library version 29', () => {
     expect(spec.formatVersion).toBe(SPEC_CHILD_MARKINGS_FORMAT_VERSION);
-    expect(spec.version).toBe(28);
+    expect(spec.version).toBe(29);
   });
 
-  it('has one migration entry from each of the versions 23 to 26 that ends at 28', () => {
+  it('has one migration entry from each of the versions 23 to 26 that ends at 29', () => {
     for (const from of [23, 24, 25, 26]) {
-      const entry = spec.migrations?.find((m) => m.from === from && m.to === 28);
+      const entry = spec.migrations?.find((m) => m.from === from && m.to === 29);
       expect(entry, `from ${from}`).toBeDefined();
     }
   });

@@ -390,9 +390,9 @@ describe('fixed in the library', () => {
     for (const key of ['subtitle', 'subtitleContentColor']) {
       expect(fieldKeys('top-app-bar')).not.toContain(key);
     }
-    const to28 = spec.migrations!.filter((m) => m.to === 28);
-    expect(to28.length).toBeGreaterThan(0);
-    for (const migration of to28) {
+    const to29 = spec.migrations!.filter((m) => m.to === 29);
+    expect(to29.length).toBeGreaterThan(0);
+    for (const migration of to29) {
       expect(migration.steps).toEqual(
         expect.arrayContaining([
           { op: 'remove-field', type: 'top-app-bar', field: 'subtitle' },
