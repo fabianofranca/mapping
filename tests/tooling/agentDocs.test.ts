@@ -223,6 +223,6 @@ describe('migration steps that create markings in the agent docs (specialization
   it('SPEC-FORMAT.md describes the steps, their table rows and the gate', () => {
     for (const step of STEPS) expect(FORMAT).toContain(`| \`${step}\``);
     expect(FORMAT).toContain('`only allowed with formatVersion 49`');
-    expect(FORMAT).toContain('- `formatVersion` 49 is 47 plus');
+    expect(FORMAT).toContain('- `formatVersion` 49 is 48 plus');
   });
 });
