@@ -86,6 +86,11 @@ const BUDGET_TOOL_4000_BOXES_MS = 80_000;
  * siblings. Before the change it grew with them (see the PR for the measured ratio); the ceiling is the stage's.
  */
 const RENDER_SIBLINGS_RATIO = 1.5;
+/**
+ * Stage #5513 (MI5): `render_container` of a mirror (the original's drawings plus its own marking) costs at most this many
+ * times `render_container` of its original (medians, interleaved).
+ */
+const RENDER_MIRROR_RATIO = 1.3;
 
 /**
  * Stage #3596 (CS3), decision 8: 1,000 plain `create_marking` in a project of 10,000 materialized markings cost at most
@@ -429,7 +434,11 @@ async function writeLibraryProject(root: string, name: string): Promise<LoadedPr
   return loadProject(roots, await findProject(roots, name));
 }
 
-async function writeSiblingsProject(root: string, count: number): Promise<string[]> {
+async function writeSiblingsProject(
+  root: string,
+  count: number,
+  mirrors: readonly Record<string, unknown>[] = [],
+): Promise<string[]> {
   const loaded = await writeLibraryProject(root, 'siblings');
   const dir = join(root, 'siblings');
   const operations = Array.from({ length: count }, (_, c) => [
@@ -460,14 +469,19 @@ async function writeSiblingsProject(root: string, count: number): Promise<string
       })),
     ]).flat(),
   ]).flat();
-  const built = await runBatch(loaded, operations as never, BATCH_IO as never);
+  const built = await runBatch(
+    loaded,
+    [...operations, ...mirrors] as never,
+    BATCH_IO as never,
+  );
   expect(built.errors).toEqual([]);
   writeFileSync(join(dir, 'mapping.json'), serialize(built.project));
-  return Array.from(
-    { length: count },
-    (_, c) =>
-      `mapping://siblings/i/${(built.aliases.get(`$c${c}`) as { id: string }).id}`,
-  );
+  const ref = (alias: string) =>
+    `mapping://siblings/i/${(built.aliases.get(alias) as { id: string }).id}`;
+  return [
+    ...Array.from({ length: count }, (_, c) => ref(`$c${c}`)),
+    ...mirrors.flatMap((m) => (typeof m.as === 'string' ? [ref(m.as)] : [])),
+  ];
 }
 
 /** A copy of the library at version 2 that changes only the `fill` of `components/sized.json`, which no marking uses. */
@@ -958,6 +972,47 @@ describe('MCP batch at scale', () => {
       );
     },
   );
+
+  describe('render_container of a mirror', () => {
+    const roots: string[] = [];
+    const clients: Client[] = [];
+    afterAll(async () => {
+      for (const c of clients) await c.close();
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    budgetIt('costs at most 1.3× the render of its original', OPTIONS, async () => {
+      const root = mkdtempSync(join(tmpdir(), 'mapping-mirror-render-'));
+      roots.push(root);
+      const [original, mirror] = await writeSiblingsProject(root, 1, [
+        { op: 'add_container', as: '$m', mirrorOf: '$c0' },
+        {
+          op: 'create_marking',
+          container: '$m',
+          annotation: { type: 'materialized-size/box' },
+          rect: { x: 500, y: 700, width: 200, height: 100 },
+        },
+      ]);
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      await createServer({ roots: [root] }).connect(serverSide);
+      const client = new Client({ name: 'mirror', version: '0' });
+      await client.connect(clientSide);
+      clients.push(client);
+      await renderContainerMs(client, original!);
+      await renderContainerMs(client, mirror!);
+      const base: number[] = [];
+      const state: number[] = [];
+      for (let i = 0; i < 9; i++) {
+        base.push(await renderContainerMs(client, original!));
+        state.push(await renderContainerMs(client, mirror!));
+      }
+      const ratio = median(state) / median(base);
+      console.info(
+        `growth · render_container of a mirror: original ${median(base).toFixed(0)} ms · mirror ${median(state).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${RENDER_MIRROR_RATIO}×)`,
+      );
+      expect(ratio, 'ratio mirror / original').toBeLessThanOrEqual(RENDER_MIRROR_RATIO);
+    });
+  });
 
   describe('render_container', () => {
     const roots: string[] = [];

@@ -19,6 +19,7 @@ import type { ImageResult, MarkingImageOptions } from './imageTools';
 import type { ImageServer } from './imageServer';
 import type { Refs } from './items';
 import type { Roots } from './paths';
+import { shownContainer } from './mirrorViews';
 import { MIN_ZOOM, drawContainer } from './renderImage';
 
 // `get_marking_image` on an arrow (stage #4306, MV2, decisions 3 and 12): the crop of the box over the arrow's drawn
@@ -184,7 +185,9 @@ export async function arrowImage(
         resolvedBackground: containerBackgroundColor(refs.project, container.id),
       },
       drawing: 'rendered',
-      drawingNote: isBackgroundContainer(container) ? NOTE_BACKGROUND : NOTE_FILE,
+      drawingNote: isBackgroundContainer(shownContainer(refs.project, container))
+        ? NOTE_BACKGROUND
+        : NOTE_FILE,
       format,
       width: composed.raster.width,
       height: composed.raster.height,
