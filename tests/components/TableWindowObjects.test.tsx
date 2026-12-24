@@ -162,7 +162,7 @@ describe('revealing a subfield of a collapsed section', () => {
 });
 
 describe('the Details summary of the table', () => {
-  it('a row with a pending subfield inside its object shows the pending icon with the reason', () => {
+  it('a row with a pending subfield inside its object puts the warning on the control', () => {
     const harness = createHarness(world());
     renderLive(harness, (p) => {
       const annotation = annotationOf(p, 'L');
@@ -179,13 +179,8 @@ describe('the Details summary of the table', () => {
         />
       );
     });
-    const items = [...document.querySelectorAll<HTMLElement>('.table-summary-item')];
-    const warned = (id: string) =>
-      items
-        .find((li) => li.dataset['rowId'] === id)
-        ?.querySelector('.table-summary-warning');
-    // R2 has no price: `price.amount` is required and empty. R1 is complete.
-    expect(warned('R2')?.getAttribute('aria-label')).toContain('required and empty');
-    expect(warned('R1')).toBeFalsy();
+    // R2 has no price: `price.amount` is required and empty.
+    const warning = document.querySelector('.table-control .table-summary-warning');
+    expect(warning?.getAttribute('title')).toContain('required and empty');
   });
 });

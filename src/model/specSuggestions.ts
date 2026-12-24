@@ -158,6 +158,9 @@ export function checkTokenList(
   }
 }
 
+/** What the walk over the fields reads; the version of number lists comes from `spec.ts` (no import cycle). */
+type FieldEnv = TokenEnv & { readonly numberVersion: number };
+
 interface FieldLike {
   readonly type: string;
   readonly suggestions?: readonly unknown[];
@@ -182,7 +185,7 @@ function membersOf(
  * A string field or column's `suggestions`, then the members of a table or object, at every level: a
  * nested table (`formatVersion` 34) and an object (`formatVersion` 35) are read the same way.
  */
-function checkMembers(owner: FieldLike, path: Path, env: TokenEnv): void {
+function checkMembers(owner: FieldLike, path: Path, env: FieldEnv): void {
   const members = membersOf(owner);
   if (members === undefined) return;
   members.list.forEach((member, i) => {
@@ -191,9 +194,47 @@ function checkMembers(owner: FieldLike, path: Path, env: TokenEnv): void {
   });
 }
 
-function checkField(field: FieldLike, path: Path, env: TokenEnv): void {
-  if (field.type === 'string' && field.suggestions !== undefined) {
-    checkTokenList(field.suggestions, [...path, 'suggestions'], env);
+/** A number list: the version at the key, then each item a finite number that did not appear yet. */
+function checkNumberList(list: readonly unknown[], listPath: Path, env: FieldEnv): void {
+  if (env.formatVersion < env.numberVersion) {
+    addSpecIssue(
+      env.ctx,
+      listPath,
+      specMsg('spec.onlyFormat', { version: String(env.numberVersion) }),
+    );
+    return;
+  }
+  const seen = new Set<unknown>();
+  list.forEach((item, i) => {
+    if (typeof item !== 'number' || !Number.isFinite(item)) {
+      addSpecIssue(env.ctx, [...listPath, i], specMsg('spec.suggestionsNotNumber'));
+    } else if (seen.has(item)) {
+      addSpecIssue(env.ctx, [...listPath, i], specMsg('spec.suggestionsRepeated'));
+    }
+    seen.add(item);
+  });
+}
+
+/** A text list: no numbers, then its `$tokens` items. */
+function checkTextList(list: readonly unknown[], listPath: Path, env: FieldEnv): void {
+  // a broken document can bring `null` here: the schema reports it
+  if (!Array.isArray(list)) return;
+  list.forEach((item, i) => {
+    if (typeof item === 'number') {
+      addSpecIssue(env.ctx, [...listPath, i], specMsg('spec.suggestionsNotText'));
+    }
+  });
+  checkTokenList(list, listPath, env);
+}
+
+function checkField(field: FieldLike, path: Path, env: FieldEnv): void {
+  const { type, suggestions } = field;
+  const listPath = [...path, 'suggestions'];
+  if (type === 'string' && suggestions !== undefined) {
+    checkTextList(suggestions, listPath, env);
+  }
+  if (type === 'number' && Array.isArray(suggestions)) {
+    checkNumberList(suggestions, listPath, env);
   }
   checkMembers(field, path, env);
 }
@@ -206,9 +247,22 @@ interface Layered {
   }[];
 }
 
-/** The `$tokens` items of every string field, column and inner field of an object: version, group, texts and the 200 limit. */
-export function checkTokenSuggestions(spec: Layered, ctx: z.RefinementCtx): void {
-  const env: TokenEnv = { formatVersion: spec.formatVersion, tokens: spec.tokens, ctx };
+/**
+ * The items of the `suggestions` of every field, column and inner field of an object: the `$tokens` items of a
+ * string (version, group, texts and the 200 limit) and the numbers of a number (`numberVersion`, the first
+ * `formatVersion` that takes them).
+ */
+export function checkTokenSuggestions(
+  spec: Layered,
+  ctx: z.RefinementCtx,
+  numberVersion: number,
+): void {
+  const env: FieldEnv = {
+    formatVersion: spec.formatVersion,
+    tokens: spec.tokens,
+    ctx,
+    numberVersion,
+  };
   spec.layers.forEach((layer, li) => {
     layer.annotationTypes.forEach((type, ti) => {
       type.fields.forEach((field, fi) => {

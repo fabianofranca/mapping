@@ -1,6 +1,6 @@
 // Details with field groups and conditional display (stage #2918, FG3; decisions 7 and 8): a type
 // like the stage's Decorated Text, in `AnnotationEditor`. The groups are collapsible subheadings, a
-// condition hides fields (never clears them), and the "<n> hidden fields · Show" line brings them back.
+// condition hides fields (never clears them); no screen offers to show them (decision 41 of #5789).
 import { act, cleanup, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { signal } from '@preact/signals';
@@ -178,17 +178,15 @@ function setup(
   return { harness, select, user: userEvent.setup() };
 }
 
-const hiddenLine = (count: number) => screen.queryByText(`${count} hidden fields`);
-
 describe('field groups in Details', () => {
-  it('with variant plain, only the ungrouped fields and the hidden-fields line show', () => {
+  it('with variant plain, only the ungrouped fields show, with no hidden-fields line', () => {
     setup();
     expect(screen.getByLabelText('Text')).toBeTruthy();
     expect(screen.getByText('Variant')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Show or hide/ })).toBeNull();
     expect(screen.queryByLabelText('Piece 1 text')).toBeNull();
-    expect(hiddenLine(5)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
   });
 
   it('with htmlTagged, the two subheadings show in place with their fields', () => {
@@ -199,7 +197,8 @@ describe('field groups in Details', () => {
     expect(screen.getByLabelText('Piece 2 text')).toBeTruthy();
     // part1LinkSize only with part1Effect link.
     expect(screen.queryByLabelText('Piece 1 link size')).toBeNull();
-    expect(screen.getByText('1 hidden field')).toBeTruthy();
+    expect(screen.queryByText(/hidden fields?/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Show|Hide)$/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'About Piece 1' })).toBeTruthy();
   });
 
@@ -207,11 +206,6 @@ describe('field groups in Details', () => {
     setup({ variant: 'htmlTagged', part1Effect: 'link' });
     expect(screen.getByLabelText('Piece 1 link size')).toBeTruthy();
     expect(screen.queryByText(/hidden field/)).toBeNull();
-  });
-
-  it('singular text for one hidden field', () => {
-    setup({ variant: 'htmlTagged' });
-    expect(screen.getByText('1 hidden field')).toBeTruthy();
   });
 
   it('collapsing a group hides its fields, keeps it on reselect and applies to the other annotation', async () => {
@@ -282,21 +276,7 @@ describe('field groups in Details', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it('Show lists every hidden field and resets on a new selection', async () => {
-    const { harness, select, user } = setup();
-    await user.click(screen.getByRole('button', { name: 'Show' }));
-    expect(screen.getByLabelText('Piece 1 text')).toBeTruthy();
-    expect(screen.getByLabelText('Piece 2 effect')).toBeTruthy();
-    expect(hiddenLine(5)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hide' })).toBeTruthy();
-    expect(harness.store.canUndo.value).toBe(false);
-
-    select('A2');
-    expect(screen.queryByLabelText('Piece 1 text')).toBeNull();
-    expect(hiddenLine(5)).toBeTruthy();
-  });
-
-  it('a hidden field with a pending item of its own shows without Show', () => {
+  it('a hidden field with a pending item of its own shows', () => {
     // A value outside the options is a pending item on the field `part1Effect`.
     setup({}, {}, { part1Effect: 'weird' });
     expect(screen.getAllByLabelText(/Piece 1 effect/).length).toBeGreaterThan(0);

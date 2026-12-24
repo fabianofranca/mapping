@@ -7,9 +7,9 @@ import { classes } from './controls/classes';
 import { Icon } from './icons';
 
 // Field groups of a typed annotation (stage #2918, FG3; decisions 7 and 8): a collapsible subheading
-// as a full-width row inside the `PropertyGrid`, and the "<n> hidden fields · Show" line. The state
-// (collapsed groups, Show) belongs to the caller: the Details keeps it in `ui.collapsed` and in
-// `TypedBody`, the Catalog Playground in local state. Nothing here changes the project.
+// as a full-width row inside the `PropertyGrid`. The collapsed state belongs to the caller: the
+// Details keeps it in `ui.collapsed`, the Catalog Playground in local state. Nothing here changes the
+// project.
 
 interface FieldGroupProps {
   readonly name: string;
@@ -33,6 +33,8 @@ interface FieldGroupProps {
   /** The field's ⋯ menu and, in the review, its change mark (the same ones the other fields carry). */
   readonly menu?: ComponentChildren;
   readonly mark?: ComponentChildren;
+  /** In the review, the change marker and panel of the object, on rows of their own under the heading. */
+  readonly below?: ComponentChildren;
 }
 
 type ObjectLook = NonNullable<FieldGroupProps['object']>;
@@ -92,6 +94,7 @@ export function FieldGroup({
   pending,
   menu,
   mark,
+  below,
 }: FieldGroupProps) {
   const bodyId = useId();
   return (
@@ -111,6 +114,7 @@ export function FieldGroup({
         {pending != null && <PendingMark reason={pending} />}
         {menu}
         {mark}
+        {below}
       </div>
       {!collapsed && (
         <div id={bodyId} class={bodyClass(object)}>
@@ -153,27 +157,5 @@ export function FieldDisplayItems<F extends DisplayFieldLike>({
         ),
       )}
     </>
-  );
-}
-
-interface HiddenFieldsLineProps {
-  /** How many fields the conditions leave out. */
-  readonly count: number;
-  /** Whether **Show** is on (every hidden field is listed). */
-  readonly shown: boolean;
-  readonly onToggle: () => void;
-}
-
-/** "<n> hidden fields · Show": a full-width row at the end of the typed fields. */
-export function HiddenFieldsLine({ count, shown, onToggle }: HiddenFieldsLineProps) {
-  return (
-    <div class="hidden-fields-line">
-      <span class="hidden-fields-text">
-        {count === 1 ? t('typed.hiddenFieldsOne') : t('typed.hiddenFields', { count })}
-      </span>
-      <Button variant="ghost" size="sm" aria-expanded={shown} onClick={onToggle}>
-        {shown ? t('typed.hideHiddenFields') : t('typed.showHiddenFields')}
-      </Button>
-    </div>
   );
 }

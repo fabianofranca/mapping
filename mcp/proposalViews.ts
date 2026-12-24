@@ -181,6 +181,10 @@ export function stateOf(p: Proposal, id: string): ChangeState {
 
 export function conflictView(status: ChangeStatus): Json | null {
   if (!status.conflict) return null;
+  if (status.renamed) {
+    const { kind, from, to } = status.renamed;
+    return { current: status.current ?? null, renamed: { kind, from, to } };
+  }
   return status.current === undefined
     ? { current: null, missing: true }
     : { current: status.current };

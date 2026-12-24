@@ -1,6 +1,5 @@
 import { act, cleanup, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '../../../src/i18n';
 import { addTableRow, specFiles } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { hideToolWindow, isToolWindowOpen } from '../../../src/store/toolWindows';
@@ -34,11 +33,9 @@ const after = () => addTableRow(base(), 'AC', 'attributes', 'R2');
 
 function expectOpenOnly() {
   openAllFields();
-  expect(screen.getAllByRole('button', { name: t('tableWindow.open') })).not.toHaveLength(
-    0,
-  );
-  expect(screen.queryByRole('button', { name: t('tableWindow.edit') })).toBeNull();
-  act(() => screen.getAllByRole('button', { name: t('tableWindow.open') })[0]!.click());
+  expect(screen.getAllByRole('button', { name: /Open table$/ })).not.toHaveLength(0);
+  expect(screen.queryByRole('button', { name: /Edit table$/ })).toBeNull();
+  act(() => screen.getAllByRole('button', { name: /Open table$/ })[0]!.click());
   expect(isToolWindowOpen('table')).toBe(true);
 }
 

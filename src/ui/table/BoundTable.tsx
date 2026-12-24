@@ -40,7 +40,8 @@ type TableFieldDef = Extract<SpecField, { type: 'table' }>;
 export interface NestedLevel {
   /** Key of the top-level `table` field whose tree holds the rows. */
   readonly rootKey: string;
-  readonly parent: RowParent;
+  /** Absent on a table inside an object of the field (the Catalog Playground). */
+  readonly parent?: RowParent;
   readonly rows: readonly TableRow[];
   readonly path: readonly string[];
 }
@@ -217,7 +218,9 @@ function scopeOf(field: TableFieldDef, level: NestedLevel | undefined) {
 
 /** The props that tell the editor and the grid the table is nested (none on the field's own table). */
 function nestedProps(level: NestedLevel | undefined) {
-  return level ? { rootKey: level.rootKey, parent: level.parent } : {};
+  if (!level) return {};
+  const { rootKey, parent } = level;
+  return parent ? { rootKey, parent } : { rootKey };
 }
 
 /** What the widths of the columns are saved under: the type and, below the first level, the sub-table path. */

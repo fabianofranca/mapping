@@ -1,5 +1,5 @@
 // Completion rules in the single-line field (stage #3166, CP3): the rules of decisions 5 to 9 on the three
-// surfaces that wire `SimpleEditor` (Details field, table cell, Catalog form / Playground).
+// surfaces that wire `SimpleEditor` (Details and Playground field, table cell, the style window's form).
 import { cleanup, render, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -266,8 +266,8 @@ describe('completion rules with linkedRef', () => {
   });
 });
 
-describe('Catalog Playground field', () => {
-  it('lists by a rule (the field of the Catalog form)', async () => {
+describe('Style window form field', () => {
+  it('lists by a rule (a field of the form without a project)', async () => {
     const onChange = vi.fn();
     render(
       <TypedForm

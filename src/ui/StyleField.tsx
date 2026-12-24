@@ -71,18 +71,18 @@ export function StyleField({
   };
   if (type === undefined || styleableFields(type).length === 0) return null;
   return (
-    <Property
-      label={t('style.label')}
-      for={id}
-      fieldKey="$style"
-      mark={ext?.mark(annotation.id, 'style')}
-      below={ext?.below(annotation.id, 'style')}
-    >
-      {drawnValue(
-        ext,
-        annotation.id,
-        'style',
-        <>
+    <>
+      <Property
+        label={t('style.label')}
+        for={id}
+        fieldKey="$style"
+        mark={ext?.mark(annotation.id, 'style')}
+        below={ext?.below(annotation.id, 'style')}
+      >
+        {drawnValue(
+          ext,
+          annotation.id,
+          'style',
           <Select
             id={id}
             size="sm"
@@ -105,16 +105,17 @@ export function StyleField({
               </option>
             ))}
             {onConfigure && <option value={CONFIGURE}>{t('style.configure')}</option>}
-          </Select>
-          <StyleSummary
-            annotationId={annotation.id}
-            style={style}
-            changes={changes}
-            readOnly={readOnly}
-          />
-        </>,
-      )}
-    </Property>
+          </Select>,
+        )}
+      </Property>
+      {/* Under the whole row: the control column is too narrow for the summary and its buttons. */}
+      <StyleSummary
+        annotationId={annotation.id}
+        style={style}
+        changes={changes}
+        readOnly={readOnly}
+      />
+    </>
   );
 }
 
@@ -181,26 +182,30 @@ function StyleSummary({
   readonly readOnly: boolean;
 }) {
   const { actions } = useEditor();
-  if (style === undefined) return null;
+  const ext = useDetailsExtension();
+  // In the review the row draws its own before and after instead.
+  if (style === undefined || ext?.value(annotationId, 'style') != null) return null;
   return (
-    <div class="style-summary">
+    <div class="style-summary props-wide">
       <span class="muted">{styleSummary(style.name, changes)}</span>
-      <Button
-        size="sm"
-        disabled={readOnly || changes === 0}
-        title={t('style.resetTip')}
-        onClick={() => actions.resetStyle(annotationId)}
-      >
-        {t('style.reset')}
-      </Button>
-      <Button
-        size="sm"
-        disabled={readOnly}
-        title={t('style.detachTip')}
-        onClick={() => actions.detachStyle(annotationId)}
-      >
-        {t('style.detach')}
-      </Button>
+      <span class="style-summary-actions">
+        <Button
+          size="sm"
+          disabled={readOnly || changes === 0}
+          title={t('style.resetTip')}
+          onClick={() => actions.resetStyle(annotationId)}
+        >
+          {t('style.reset')}
+        </Button>
+        <Button
+          size="sm"
+          disabled={readOnly}
+          title={t('style.detachTip')}
+          onClick={() => actions.detachStyle(annotationId)}
+        >
+          {t('style.detach')}
+        </Button>
+      </span>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-# Material 3 like Compose — [Não lançado] (épico `epic/m3-compose-parity`, PR #5676, MCP 0.140.0, schema v35)
+# Material 3 like Compose — [Não lançado] (épico `epic/m3-compose-parity`, PR #5676, MCP 0.141.0, schema v35)
 
 ## Adicionado
 
@@ -13,7 +13,7 @@
 ## Alterado
 
 - Updating a project from Material 3 (Compose) library versions 23 to 26 to version 27 is one migration: the table rows of `bottom-sheet`, `carousel`, `dropdown-menu`, `navigation-bar`, `short-navigation-bar`, `navigation-drawer`, `navigation-rail`, `segmented-button` and `tabs`, and the numbered fields of `top-app-bar` and `bottom-app-bar`, become child markings, `dropdown-menu` is tied to its anchor, and the fields take their Compose names. The update dialog shows these losses: the `DropdownMenuItem` `selected` is not kept; `secure-text-field` `hasText` is removed (the new `initialText` takes its place, and the code does not pass it); `top-app-bar` `subtitle` and `subtitleContentColor` are removed; the badge `style` is removed (a badge with no content draws the small dot); `tabs` `iconPosition` `top` is removed.
-- The Material 3 (Compose) specialization is `formatVersion` 48, and the components `$slot.*`, `anchor.flip` and `provideTo` use component `formatVersion` 7 (provisional until the closing).
+- The Material 3 (Compose) specialization is `formatVersion` 49, and the components `$slot.*`, `anchor.flip` and `provideTo` use component `formatVersion` 7 (provisional until the closing).
 
 ## Corrigido
 

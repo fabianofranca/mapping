@@ -1,11 +1,30 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 41,
+  "formatVersion": 48,
   "id": "notes",
   "name": "Notes",
-  "version": 13,
-  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note. Version 10 turns mentions on in the note's title, text and text after: typing @ opens the project's people. Version 11 draws a link row as a link exactly when a click opens it. Version 12 adds an author footer to the note: the creator's face and name with the creation date, and \"edited by\" when someone else changed it last, which the Author field can hide. Version 13 turns the note into a card with Tags, placeholders on the title and text, Details instead of Text after, a Color that takes any color (the six pastels are its swatches), rows with columns of their own and sections, and a Look that shows only the fields that apply.",
+  "version": 14,
+  "description": "Notes on the canvas: floating sticky notes in six colors, with a title, free text, a table of key and value rows and a text after the rows (any of them can be left out), to comment on a screen, record a business rule, list the data of an event or leave a message for whoever reads the mapping; and plain text, loose on the canvas or inside a container, for labels, titles and captions, with its own size, weight, color, font family and alignment. Version 6 folds the old Table type into the note. Version 7 adds three decorative types for documentation pages: a frame (outline and optional fill), a bracket and a line. Version 8 gives every id, field and option an English name (type nota is now note, texto text, moldura frame, colchete bracket, linha line, and so on) and adds the Width and Height size fields (Fixed width on the Text): resizing a marking writes them. Version 9 turns the note into a rich card: four looks (sticky, light, dark and compact), a kind chip that shows the name and icon of the annotation's style, formatted text (bold, code, lists and links), link rows that open, a dashed arrow with a dot for the arrows that leave the note, and a table of its own: a column header with the optional Type and Required columns, sections (a key that starts with ## ), values colored by what they are, a row count and a footnote on the cards, and dotted leaders on the sticky note. Version 10 turns mentions on in the note's title, text and text after: typing @ opens the project's people. Version 11 draws a link row as a link exactly when a click opens it. Version 12 adds an author footer to the note: the creator's face and name with the creation date, and \"edited by\" when someone else changed it last, which the Author field can hide. Version 13 turns the note into a card with Tags, placeholders on the title and text, Details instead of Text after, a Color that takes any color (the six pastels are its swatches), rows with columns of their own and sections, and a Look that shows only the fields that apply. Version 14 splits the look into a Type (sticky, card, compact card) and a Theme (light, dark, system) for the cards, and system follows the drawing mode.",
   "icons": "icons.json",
+  "tokens": {
+    "modes": ["light", "dark"],
+    "values": {
+      "note-ink": { "light": "#1D2939", "dark": "#F2F4F7" },
+      "note-key": { "light": "#475467", "dark": "#C9D1DA" },
+      "note-link": { "light": "#0B5BD3", "dark": "#8AB4FF" },
+      "note-code": { "light": "#EEF1F5", "dark": "#333C48" },
+      "note-chip-fill": { "light": "#F2F4F7", "dark": "#333C48" },
+      "note-chip-ink": { "light": "#344054", "dark": "#F2F4F7" },
+      "note-rule": { "light": "#D0D5DD", "dark": "#3C4550" },
+      "note-alt": { "light": "#F9FAFB", "dark": "#262D36" },
+      "note-quoted": { "light": "#0B6E4F", "dark": "#6EE7B7" },
+      "note-number": { "light": "#9A3412", "dark": "#FDBA74" },
+      "note-bool": { "light": "#6D28D9", "dark": "#C4B5FD" },
+      "note-var": { "light": "#0E7490", "dark": "#67E8F9" },
+      "note-fill": { "light": "#FFFFFF", "dark": "#20262E" },
+      "note-stroke": { "light": "#D0D5DD", "dark": "#3C4550" }
+    }
+  },
   "layers": [
     {
       "id": "notes",
@@ -15,7 +34,7 @@
         {
           "id": "note",
           "name": "Note",
-          "description": "Loose comment on the canvas (this screen is for X, a business rule, the properties of an event). It can carry a kind chip (when the annotation has a style), a title, a formatted text, a table of key and value rows, a text after the rows and links that open; each part is drawn only when filled. It comes in four looks: sticky note, light card, dark card and compact. It belongs to no screen: it sits on top of everything and neither carries nor is carried by what is underneath. The relation to a screen or an element is an arrow, drawn dashed with a dot.",
+          "description": "Loose comment on the canvas (this screen is for X, a business rule, the properties of an event). It can carry a kind chip (when the annotation has a style), a title, a formatted text, a table of key and value rows, a text after the rows and links that open; each part is drawn only when filled. Its type is sticky note, card or compact card, and a card has a theme: light, dark or system, which follows the drawing mode. It belongs to no screen: it sits on top of everything and neither carries nor is carried by what is underneath. The relation to a screen or an element is an arrow, drawn dashed with a dot.",
           "labelField": "title",
           "floating": true,
           "component": "components/note.json",
@@ -34,7 +53,7 @@
               "label": "Tags",
               "type": "tagSet",
               "set": "topics",
-              "description": "The tags of the note, from the topics of this specialization. Drawn as chips under the title (as dots on the compact look). Can be left empty."
+              "description": "The tags of the note, from the topics of this specialization. Drawn as chips under the title (as dots on the compact card). Can be left empty."
             },
             {
               "key": "text",
@@ -95,19 +114,31 @@
               ]
             },
             {
-              "key": "card",
-              "label": "Card",
+              "key": "noteType",
+              "label": "Type",
               "type": "enum",
-              "options": ["sticky", "light", "dark", "compact"],
+              "options": ["sticky", "card", "compact card"],
               "group": "look",
-              "description": "The look of the note: sticky (the colored sticky note), light (a white card with a thin border and the accent stripe), dark (a dark card with the accent stripe) or compact (the light card with only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky.",
+              "description": "What the note is: sticky (the colored sticky note), card (a card with a thin border and the accent stripe) or compact card (only the chip and the title on one line; always 40 high, whatever the Height says). Empty draws sticky.",
               "default": "sticky"
+            },
+            {
+              "key": "theme",
+              "label": "Theme",
+              "type": "enum",
+              "options": ["light", "dark", "system"],
+              "group": "look",
+              "description": "The colors of a card or compact card: light, dark, or system, which follows the drawing mode of the project. Empty draws system.",
+              "default": "system",
+              "visibleWhen": {
+                "noteType": ["card", "compact card"]
+              }
             },
             {
               "key": "color",
               "label": "Color",
               "type": "color",
-              "description": "Color of the sticky note: the fill, with the text color following it. Only the sticky look reads it. The palette offers the six pastel tones, and any color can be chosen. Empty draws #FFF1A8.",
+              "description": "Color of the sticky note: the fill, with the text color following it. Only a sticky reads it. The palette offers the six pastel tones, and any color can be chosen. Empty draws #FFF1A8.",
               "group": "look",
               "swatches": [
                 "#FFF1A8",
@@ -119,7 +150,7 @@
               ],
               "default": "#FFF1A8",
               "visibleWhen": {
-                "card": "sticky"
+                "noteType": "sticky"
               }
             },
             {
@@ -127,11 +158,11 @@
               "label": "Accent",
               "type": "color",
               "group": "look",
-              "description": "The color of the chip's dot or icon and of the left stripe of the light, dark and compact cards. Empty gives a neutral gray.",
+              "description": "The color of the chip's dot or icon and of the left stripe of the cards. Empty gives a neutral gray.",
               "visibleWhen": {
                 "$any": [
                   {
-                    "card": ["light", "dark", "compact"]
+                    "noteType": ["card", "compact card"]
                   },
                   {
                     "$style": true
@@ -155,9 +186,9 @@
               "type": "enum",
               "options": ["show", "hide"],
               "group": "look",
-              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky, light and dark looks draw it; the compact look never does, and neither does a note shorter than 96 high. Empty draws show.",
+              "description": "Whether the note shows its author footer: the creator's face, name and the creation date, plus \"edited by\" when someone else changed it last. The sticky and the card draw it; the compact card never does, and neither does a note shorter than 96 high. Empty draws show.",
               "visibleWhen": {
-                "card": ["sticky", "light", "dark"]
+                "noteType": ["sticky", "card"]
               }
             },
             {
@@ -199,7 +230,8 @@
                     "address": "https://example.com/events/sign_up"
                   }
                 ],
-                "card": "light",
+                "noteType": "card",
+                "theme": "light",
                 "width": 280,
                 "height": 220,
                 "details": "Source: the tracking plan."
@@ -237,7 +269,9 @@
               "key": "size",
               "label": "Size",
               "type": "number",
-              "description": "Font size in the component's units (multiplied by the container's density). Empty draws 14."
+              "description": "Font size in the component's units (multiplied by the container's density). Empty draws 14.",
+              "suggestions": [10, 12, 14, 16, 20, 24, 32, 48, 64],
+              "default": 14
             },
             {
               "key": "weight",
@@ -1203,6 +1237,26 @@
           "field": "rows",
           "column": "key",
           "prefix": "## "
+        }
+      ]
+    },
+    {
+      "from": 13,
+      "to": 14,
+      "steps": [
+        { "op": "copy-field", "type": "note", "from": "card", "to": "theme" },
+        {
+          "op": "map-values",
+          "type": "note",
+          "field": "theme",
+          "values": { "sticky": "system", "compact": "light" }
+        },
+        { "op": "rename-field", "type": "note", "from": "card", "to": "noteType" },
+        {
+          "op": "map-values",
+          "type": "note",
+          "field": "noteType",
+          "values": { "light": "card", "dark": "card", "compact": "compact card" }
         }
       ]
     }

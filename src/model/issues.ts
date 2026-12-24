@@ -24,7 +24,7 @@ import {
 import { resolvedValues, styleOf } from './styleResolve';
 import { isRecord } from './isRecord';
 import { unknownTagIds } from './tags';
-import { conditionHolds, shownAt } from './specFieldDisplay';
+import { fieldShows, shownAt } from './specFieldDisplay';
 import { checkSimpleValue, isEmptyValue } from './typed';
 import {
   typeAppliesTo,
@@ -406,7 +406,7 @@ function objectIssues(
     }
   }
   for (const inner of field.fields) {
-    const innerShown = shown && conditionHolds(inner.visibleWhen, record, field.fields);
+    const innerShown = shown && fieldShows(inner, record, field.fields);
     issues.push(
       ...subfieldIssues(
         scope,

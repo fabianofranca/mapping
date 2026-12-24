@@ -1,0 +1,111 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "card",
+  "name": "Card",
+  "size": {
+    "width": 200,
+    "height": 200
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "column",
+      "gap": 4,
+      "padding": 8
+    },
+    "fill": "#FFFBFE",
+    "clip": true,
+    "children": [
+      {
+        "type": "text",
+        "text": { "$field": "title", "default": "Card" },
+        "font": { "size": 14, "weight": 700 },
+        "width": "fill"
+      },
+      {
+        "type": "icon",
+        "name": { "$field": "glyph", "default": "star" },
+        "color": "#6750A4",
+        "width": 16,
+        "height": 16,
+        "visible": { "$eq": ["variant", "rich"] }
+      },
+      {
+        "type": "text",
+        "text": { "$field": "step", "default": "" },
+        "font": { "size": 12 },
+        "width": "hug",
+        "visible": { "$eq": ["variant", "rich"] }
+      },
+      {
+        "type": "text",
+        "text": { "$field": "note", "default": "" },
+        "font": { "size": 12 },
+        "width": "fill",
+        "visible": { "$eq": ["variant", "rich"] }
+      },
+      {
+        "type": "repeat",
+        "name": "rows",
+        "field": "rows",
+        "gap": 2,
+        "width": "fill",
+        "visible": { "$eq": ["variant", "rich"] },
+        "template": {
+          "type": "frame",
+          "name": "row",
+          "layout": { "type": "row", "gap": 8 },
+          "children": [
+            {
+              "type": "text",
+              "text": { "$field": "key", "default": "" },
+              "width": "hug"
+            },
+            {
+              "type": "text",
+              "text": { "$field": "value", "default": "" },
+              "width": "fill"
+            }
+          ]
+        }
+      },
+      {
+        "type": "repeat",
+        "name": "tags",
+        "tags": "topics",
+        "direction": "row",
+        "wrap": "wrap",
+        "gap": 4,
+        "lineGap": 4,
+        "width": "fill",
+        "visible": { "$eq": ["variant", "rich"] },
+        "template": {
+          "type": "frame",
+          "name": "tag",
+          "layout": { "type": "row", "padding": [2, 8] },
+          "cornerRadius": 10,
+          "fill": { "$tag": "color" },
+          "width": "hug",
+          "height": "hug",
+          "children": [
+            {
+              "type": "text",
+              "text": { "$tag": "name" },
+              "color": { "$inkOn": { "$tag": "color" } },
+              "font": { "size": 11 },
+              "width": "hug"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "preview": {
+    "title": "Card",
+    "variant": "rich",
+    "note": "Ask @[ada@example.org]",
+    "rows": [{ "key": "Key one", "value": "1" }],
+    "glyph": "star"
+  }
+}
