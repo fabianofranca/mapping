@@ -12,10 +12,10 @@
 
 ## Alterado
 
-- Updating a project from Material 3 (Compose) library versions 23 to 26 to version 27 is one migration: the table rows of `bottom-sheet` and `carousel` become child markings, and the fields take their Compose names. The update dialog shows these losses: the `DropdownMenuItem` `selected` is not kept; `secure-text-field` `hasText` is removed (the new `initialText` takes its place, and the code does not pass it); `top-app-bar` `subtitle` and `subtitleContentColor` are removed; the badge `style` is removed (a badge with no content draws the small dot); `tabs` `iconPosition` `top` is removed.
+- Updating a project from Material 3 (Compose) library versions 23 to 26 to version 27 is one migration: the table rows of `bottom-sheet`, `carousel`, `dropdown-menu`, `navigation-bar`, `short-navigation-bar`, `navigation-drawer`, `navigation-rail`, `segmented-button` and `tabs`, and the numbered fields of `top-app-bar` and `bottom-app-bar`, become child markings, `dropdown-menu` is tied to its anchor, and the fields take their Compose names. The update dialog shows these losses: the `DropdownMenuItem` `selected` is not kept; `secure-text-field` `hasText` is removed (the new `initialText` takes its place, and the code does not pass it); `top-app-bar` `subtitle` and `subtitleContentColor` are removed; the badge `style` is removed (a badge with no content draws the small dot); `tabs` `iconPosition` `top` is removed.
 - The Material 3 (Compose) specialization is `formatVersion` 48, and the components `$slot.*`, `anchor.flip` and `provideTo` use component `formatVersion` 7 (provisional until the closing).
 
 ## Corrigido
 
 - The Material 3 top app bar's navigation icon draws `on-surface` and its actions draw `on-surface-variant`, also inside a colored `Scaffold` (#5587).
-- A project at Material 3 (Compose) library versions 23 to 26 can be updated: the five required fields that the renames bring (button `contentText`, fab `content`, icon-button and icon-toggle-button `content`, swipe-to-dismiss `headlineContent`) are filled when they are empty.
+- A project at Material 3 (Compose) library versions 23 to 26 can be updated: the five required fields that the renames bring (button `contentText`, fab `content`, icon-button and icon-toggle-button `content`, swipe-to-dismiss `headlineContent`) are filled when they are empty; an icon that a type style sets is not empty and keeps following the style.
