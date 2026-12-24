@@ -288,7 +288,8 @@ never fails (if it fails, it settles the last valid preview).
   would go (`src/canvas/structuralDrop.ts`, pure; the context of slots and observation markings is read once, when the drag starts, and the dragged
   marking and its descendants are never targets; it also reads the marking's **own stored parent**: its id, stored slot, canvas rectangle, the child's
   current index and whether it can take a drop). The target is the first that applies (stage #3248, decision 4): (1) the **innermost slot box** under
-  the pointer (the box comes from the drawing, `dropSlotsOf`); (2) the marking's **own parent**, when the dropped rectangle overlaps its canvas rectangle
+  the pointer (the box comes from the drawing, `dropSlotsOf`; a slot its
+  `hug` left with no width or no height, such as an empty `actions`, takes 48 units on that axis, inside its owner); (2) the marking's **own parent**, when the dropped rectangle overlaps its canvas rectangle
   with a positive area: its own slot at the child's current index (the dragged one excluded), or `observation` of that parent when the parent is an
   observation marking, so a nudge never drops the structure, not even through an observation marking that holds the rectangle (step 2 comes before 3);
   (3) the innermost **observation marking** that holds the dropped rectangle within `ABSORB_TOLERANCE`; (4) **`keep`**, when the own parent cannot take
