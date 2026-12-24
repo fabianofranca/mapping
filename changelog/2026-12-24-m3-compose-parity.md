@@ -1,4 +1,4 @@
-# Material 3 like Compose — [Não lançado] (épico `epic/m3-compose-parity`, PR #5676, MCP 0.141.0, schema v35)
+# Material 3 like Compose — 2026-12-24 (épico `epic/m3-compose-parity`, PR #5676, MCP 0.141.0, schema v35)
 
 ## Adicionado
 
