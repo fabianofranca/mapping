@@ -2,6 +2,7 @@
 // (container without a parent, canvas marking without a parent, floating) lives on exactly one
 // page, and each page is a canvas of its own: coordinates, containment and free-spot searches
 // never look at another page. Pure functions, no browser API.
+import { withMirrorIds } from './mirrorIndex';
 import { arrowIdsAttachedTo, withoutArrows } from './arrows';
 import { IMAGE_GAP } from './containers';
 import { pruneLoneVariantGroups, variantGroupsOf } from './containerVariants';
@@ -81,6 +82,16 @@ export interface PageContent {
   readonly arrows: number;
   /** Annotations of the markings and arrows of the page. */
   readonly annotations: number;
+  /** Mirrors on other pages of this page's originals: discarding the content deletes them too. */
+  readonly mirrors: number;
+  /** The markings of those mirrors. */
+  readonly mirrorMarkings: number;
+}
+
+/** The mirrors, on other pages, of the page's containers (decision 14). */
+function mirrorsElsewhere(p: Project, pageId: string): ReadonlySet<string> {
+  const here = new Set(p.containers.filter((c) => c.pageId === pageId).map((c) => c.id));
+  return new Set([...withMirrorIds(p, here)].filter((id) => !here.has(id)));
 }
 
 /** What is on the page (the counts the delete dialog shows). A page that does not exist is `not-found`. */
@@ -94,8 +105,13 @@ export function pageContent(p: Project, pageId: string): PageContent {
     (sum, item) => sum + (index.annotationsByMarking.get(item.id)?.length ?? 0),
     0,
   );
+  const elsewhere = mirrorsElsewhere(p, pageId);
   return {
     roots: index.rootsByPage.get(pageId)?.length ?? 0,
+    mirrors: elsewhere.size,
+    mirrorMarkings: p.markings.filter(
+      (m) => m.containerId !== null && elsewhere.has(m.containerId),
+    ).length,
     containers: p.containers.filter((c) => c.pageId === pageId).length,
     markings: markings.length,
     arrows: arrows.length,
@@ -370,17 +386,27 @@ function withGroupOnPage(
 /** What happens to the content of the deleted page: it goes to another page, or it is discarded with it. */
 export type PageDeletion = { readonly moveTo: string } | { readonly discard: true };
 
-/** Everything on the page goes away: containers, their markings, the page's markings and arrows, and the annotations. */
+/**
+ * Everything on the page goes away: containers, their markings, the page's markings and arrows, and the
+ * annotations; and the mirrors of those containers on other pages, with theirs.
+ */
 function withoutPageContent(p: Project, pageId: string): Project {
   const { pageOf } = projectIndex(p);
   const onPage = (id: string) => pageOf.get(id) === pageId;
-  const markingIds = new Set(p.markings.filter((m) => onPage(m.id)).map((m) => m.id));
+  const mirrors = mirrorsElsewhere(p, pageId);
+  const markingIds = new Set(
+    p.markings
+      .filter(
+        (m) => onPage(m.id) || (m.containerId !== null && mirrors.has(m.containerId)),
+      )
+      .map((m) => m.id),
+  );
   const arrowIds = arrowIdsAttachedTo(p, markingIds);
   for (const a of p.arrows) if (onPage(a.id)) arrowIds.add(a.id);
   return withoutArrows(
     {
       ...p,
-      containers: p.containers.filter((c) => c.pageId !== pageId),
+      containers: p.containers.filter((c) => c.pageId !== pageId && !mirrors.has(c.id)),
       markings: releasedAnchors(p, markingIds).filter((m) => !markingIds.has(m.id)),
       annotations: p.annotations.filter((a) => !markingIds.has(a.markingId)),
     },

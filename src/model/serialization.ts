@@ -96,6 +96,20 @@ function canonicalMarking(m: Marking): Marking {
   } as Marking;
 }
 
+/** The optional keys of a container, in their canonical order, each written only when set. */
+function containerOptionalKeys(i: ProjectContainer) {
+  return {
+    ...(isEmptyMode(i.drawingMode) ? {} : { drawingMode: { ...i.drawingMode } }),
+    ...(i.direction == null ? {} : { direction: i.direction }),
+    ...(i.density == null ? {} : { density: i.density }),
+    ...(i.classes == null || Object.keys(i.classes).length === 0
+      ? {}
+      : { classes: { ...i.classes } }),
+    ...(i.variantGroup == null ? {} : { variantGroup: i.variantGroup }),
+    ...(i.mirrorOf == null ? {} : { mirrorOf: i.mirrorOf }),
+  };
+}
+
 function canonicalContainer(i: ProjectContainer): ProjectContainer {
   return {
     id: i.id,
@@ -113,13 +127,7 @@ function canonicalContainer(i: ProjectContainer): ProjectContainer {
       typeof i.background === 'object' && i.background !== null
         ? { $token: i.background.$token }
         : i.background,
-    ...(isEmptyMode(i.drawingMode) ? {} : { drawingMode: { ...i.drawingMode } }),
-    ...(i.direction == null ? {} : { direction: i.direction }),
-    ...(i.density == null ? {} : { density: i.density }),
-    ...(i.classes == null || Object.keys(i.classes).length === 0
-      ? {}
-      : { classes: { ...i.classes } }),
-    ...(i.variantGroup == null ? {} : { variantGroup: i.variantGroup }),
+    ...containerOptionalKeys(i),
   };
 }
 

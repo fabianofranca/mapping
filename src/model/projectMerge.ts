@@ -652,6 +652,32 @@ function mergeAuthorship<T extends Authored & { readonly id: string }>(
   return out ?? list;
 }
 
+/**
+ * A container's `mirrorOf` (schema v36) is not among the compared fields: it is merged three-way here, like the
+ * other container fields (a creation carries it in its value).
+ */
+function mergeMirrorLinks(
+  containers: Project['containers'],
+  versions: { base: Project; ours: Project; theirs: Project },
+  out: { kept: MergeKept[]; taken: MergeKept[] },
+): Project['containers'] {
+  const [b, o, t] = [versions.base, versions.ours, versions.theirs].map(
+    (p) => projectIndex(p).containers,
+  );
+  return containers.map((c) => {
+    const [base, ours, theirs] = [b?.get(c.id), o?.get(c.id), t?.get(c.id)];
+    if (!base || !ours || !theirs) return c;
+    const side = threeWay(base.mirrorOf, ours.mirrorOf, theirs.mirrorOf);
+    const item: MergeKept = { entity: 'image', id: c.id, field: 'mirrorOf' };
+    if (side === 'kept') out.kept.push(item);
+    if (side !== 'theirs') return c;
+    out.taken.push(item);
+    const { mirrorOf: _dropped, ...rest } = c;
+    void _dropped;
+    return theirs.mirrorOf === undefined ? rest : { ...rest, mirrorOf: theirs.mirrorOf };
+  });
+}
+
 function mergeWhole(
   patched: Project,
   base: Project,
@@ -689,9 +715,11 @@ function mergeWhole(
   if (name === 'theirs') taken.push(nameItem);
   const arrows = mergeArrows(patched, base, ours, theirs, { kept, taken });
   const versions = { base, ours, theirs };
+  const containers = mergeMirrorLinks(patched.containers, versions, { kept, taken });
   return {
     project: {
       ...patched,
+      containers,
       markings: mergeAuthorship(
         patched.markings,
         (p) => projectIndex(p).markings,

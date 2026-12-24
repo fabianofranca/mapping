@@ -1,3 +1,5 @@
+import { scaleRect } from './containers';
+import { isMirror, unmirrored, withSettings } from './mirrorInvariants';
 import type { CopyIds, CopyOptions } from './clipboard';
 import { mayLieOutside } from './edgeRule';
 import {
@@ -10,6 +12,7 @@ import {
   right,
   bottom,
   translateRect,
+  snapPlacement,
 } from './geometry';
 import { copiedContainer } from './containerCopy';
 import {
@@ -1245,6 +1248,65 @@ function pastedRoots(
   );
 }
 
+/** The copy with the original's size and settings, keeping its displayed width on the canvas. */
+function followedCopy(
+  copy: ProjectContainer,
+  original: ProjectContainer,
+): ProjectContainer {
+  const scale = (copy.placement.scale * copy.width) / original.width;
+  const followed = withSettings(copy, original);
+  return { ...followed, placement: snapPlacement({ ...copy.placement, scale }) };
+}
+
+/** The copied mirror as its original in the target is now; anything else as it was copied. */
+function asFollowed(p: Project, c: ProjectContainer): ProjectContainer {
+  if (!isMirror(c)) return c;
+  const original = projectIndex(p).containers.get(c.mirrorOf as string);
+  return original && !isMirror(original) ? followedCopy(c, original) : c;
+}
+
+/**
+ * The link of a pasted mirror (decision 15): to the original in the target (`asFollowed` sized it); else to the copy of
+ * the original that comes in the same paste; else it becomes a plain container without a file.
+ */
+function relinkedMirror(
+  p: Project,
+  copy: ProjectContainer,
+  newContainers: ReadonlyMap<string, string>,
+): ProjectContainer {
+  if (!isMirror(copy)) return copy;
+  const originalId = copy.mirrorOf as string;
+  const original = projectIndex(p).containers.get(originalId);
+  if (original && !isMirror(original)) return copy;
+  const pasted = newContainers.get(originalId);
+  return pasted === undefined ? unmirrored(copy) : { ...copy, mirrorOf: pasted };
+}
+
+/** The markings of a mirror whose original changed size since the copy, rescaled to the size it has now. */
+function inMirrorUnits(
+  markings: Marking[],
+  snapshot: CopySnapshot,
+  pasted: readonly ProjectContainer[],
+  newContainers: ReadonlyMap<string, string>,
+): Marking[] {
+  const after = new Map(pasted.filter(isMirror).map((c) => [c.id, c] as const));
+  // Only what was copied inside the mirror is in its old pixels; what lands in it now is already converted.
+  const held = new Map(snapshot.markings.map((m) => [m.id, m.containerId] as const));
+  const resized = new Map(
+    snapshot.containers.flatMap((before) => {
+      const id = newContainers.get(before.id) as string;
+      const now = after.get(id);
+      const same = !now || (now.width === before.width && now.height === before.height);
+      return same ? [] : [[before.id, { before, now }] as const];
+    }),
+  );
+  if (resized.size === 0) return markings;
+  return markings.map((m) => {
+    const size = resized.get(held.get(m.id) ?? '');
+    return size ? { ...m, rect: scaleRect(m.rect, size.before, size.now) } : m;
+  });
+}
+
 /** Pastes a canvas or mixed copy where `where` says (decisions 8 to 10): containers with their files, the shift and the roots. */
 function pastedGroup(
   p: Project,
@@ -1254,20 +1316,29 @@ function pastedGroup(
   files: ReadonlyMap<string, string>,
   options: PasteOptions,
 ): PasteResult {
-  const src = snapshotProject(p, snapshot);
+  // The mirrors take their original's size before the block is cleared off the page's containers.
+  const sized = {
+    ...snapshot,
+    containers: snapshot.containers.map((c) => asFollowed(p, c)),
+  };
+  const src = snapshotProject(p, sized);
   const box = boundingBox(snapshot.roots.map((r) => footprintOf(src, r))) as Rect;
-  const shift = blockShift(p, snapshot, where.pageId, box, where.corner(box));
+  const shift = blockShift(p, sized, where.pageId, box, where.corner(box));
   const newContainers = new Map(
     snapshot.containers.map((c) => [c.id, ids.newId()] as const),
   );
-  const pasted = snapshot.containers.map((c) =>
-    copiedContainer(c, {
-      id: newContainers.get(c.id) as string,
-      pageId: where.pageId,
-      files,
-      dx: shift.x,
-      dy: shift.y,
-    }),
+  const pasted = sized.containers.map((c) =>
+    relinkedMirror(
+      p,
+      copiedContainer(c, {
+        id: newContainers.get(c.id) as string,
+        pageId: where.pageId,
+        files,
+        dx: shift.x,
+        dy: shift.y,
+      }),
+      newContainers,
+    ),
   );
   const cx: RootContext = {
     src,
@@ -1277,7 +1348,12 @@ function pastedGroup(
     members: blocksOf(snapshot),
     options,
   };
-  const placed = placedGroup(p, snapshot, cx, newContainers);
+  const placed = inMirrorUnits(
+    placedGroup(p, snapshot, cx, newContainers),
+    snapshot,
+    pasted,
+    newContainers,
+  );
   const copies = { ...copiesOf(placed, snapshot, ids), containers: pasted };
   return {
     project: inserted(p, snapshot, copies, null, BESIDE, 'materialized', options, ids),

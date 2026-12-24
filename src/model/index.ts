@@ -226,3 +226,5 @@ export * from './patternApply';
 export * from './patternPreview';
 // The entries of a review: one per item, with a Novo / Alterado / Removido kind (stage #5229, D3 and D21).
 export * from './reviewEntries';
+// Mirror containers (schema v36, stage #5513).
+export * from './mirrors';

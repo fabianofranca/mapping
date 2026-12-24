@@ -1,3 +1,4 @@
+import { followOriginal, requireNotMirror } from './mirrorIndex';
 import { fail } from './errors';
 import { updateById } from './project';
 import { projectIndex } from './projectIndex';
@@ -30,11 +31,13 @@ export function setContainerDirection(
 ): Project {
   const container = projectIndex(p).containers.get(containerId);
   if (container === undefined) return fail('not-found', containerId);
+  requireNotMirror(container);
   if ((container.direction ?? null) === direction) return p;
-  return {
-    ...p,
-    containers: updateById(p.containers, containerId, (c) => ({ ...c, direction })),
-  };
+  const containers = updateById(p.containers, containerId, (c) => ({
+    ...c,
+    direction,
+  }));
+  return followOriginal({ ...p, containers }, containerId);
 }
 
 /**

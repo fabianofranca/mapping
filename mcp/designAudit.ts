@@ -14,6 +14,7 @@ import {
   libraryOf,
   projectIndex,
   ruleState,
+  mirrorSource,
   setContainerDrawingMode,
   unitsOf,
   type DesignAudit,
@@ -120,7 +121,12 @@ function loadedIn(
   if (Object.keys(mode).length === 0) return loaded;
   return {
     ...loaded,
-    project: setContainerDrawingMode(loaded.project, containerId, mode),
+    // A mirror follows its original: the mode is read by setting it there.
+    project: setContainerDrawingMode(
+      loaded.project,
+      mirrorSource(loaded.project, containerId)?.id ?? containerId,
+      mode,
+    ),
   };
 }
 

@@ -94,6 +94,9 @@ export type ModelErrorCode =
   // Variants of a screen (v26): a container linked to itself or to one of its own group
   | 'variant-self'
   | 'variant-already-linked'
+  // Mirrors (v36): an operation a mirror refuses because it follows its original; a variant link with a mirror
+  | 'mirror-follows-original'
+  | 'mirror-variant'
   // Copy and paste (#3249): the copy cannot be pasted as asked (a kind not pasted yet), or uses a specialization
   // type the project no longer applies
   | 'invalid-arguments'

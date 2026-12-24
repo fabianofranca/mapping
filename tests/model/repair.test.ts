@@ -932,3 +932,22 @@ describe('repairProject: layer icon on a specialization layer (v33)', () => {
     ).toBeUndefined();
   });
 });
+
+describe('repairProject: mirrors (stage #5513, schema v36)', () => {
+  it('a mirror whose original is gone keeps its own markings and annotations', () => {
+    const p = sampleProject();
+    const broken: Project = {
+      ...p,
+      containers: p.containers.map((c) =>
+        c.id === 'I2' ? { ...c, file: null, mirrorOf: 'I9' } : c,
+      ),
+    };
+    const result = repair(broken);
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.markings).toEqual(p.markings);
+    expect(result.project.annotations).toEqual(p.annotations);
+    expect(result.repaired).toEqual([
+      { action: 'fixed', code: 'mirror-missing', entity: 'image', id: 'I2' },
+    ]);
+  });
+});
