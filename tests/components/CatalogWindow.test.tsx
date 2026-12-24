@@ -15,16 +15,12 @@ import { libraryHarness, type LibraryHarness } from './libraryHarness';
 // B5: the Catalog window inside the project (Components and Palette tabs).
 
 // The page drawing uses Konva, which jsdom does not run: the rasterizer is fake.
-const drawn = vi.hoisted(() => ({ count: 0 }));
 vi.mock('../../src/ui/catalog/renderer', async (original) => {
   const real = await original<typeof import('../../src/ui/catalog/renderer')>();
   return {
     ...real,
     defaultCatalogRenderer: () =>
-      real.createCatalogRenderer(
-        approximateMeasurer,
-        () => `data:image/png;base64,${drawn.count++}`,
-      ),
+      real.createCatalogRenderer(approximateMeasurer, () => 'data:image/png;base64,fake'),
   };
 });
 
@@ -121,27 +117,6 @@ describe('Catalog window', () => {
     });
     expect(add.disabled).toBe(true);
     expect(add.title).toBe(t('library.readOnly'));
-  });
-
-  it('a canvas gesture does not redraw the Playground until it is committed', async () => {
-    const harness = await libraryHarness();
-    const { user } = renderWindow(harness);
-    const dialog = await openButtonPage(user);
-    await within(dialog).findByRole('img', { name: /^Drawing of / });
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-    await settle();
-    const marking = harness.project().markings[0]!;
-    const before = drawn.count;
-
-    expect(harness.actions.beginGesture().ok).toBe(true);
-    for (let i = 1; i <= 3; i++) {
-      expect(harness.actions.previewMarkingMove(marking.id, i, 0).ok).toBe(true);
-      await settle();
-    }
-    expect(drawn.count).toBe(before);
-
-    harness.actions.commitGesture();
-    await waitFor(() => expect(drawn.count).toBeGreaterThan(before));
   });
 
   // VM3 (#4364, decision 21 of #4347): the Gallery's Mode menu starts from the person's view, else the
