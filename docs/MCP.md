@@ -565,7 +565,7 @@ A marking can be **decorative**: a child like any marking that is never a parent
 Minor: no tool, argument or error code changes. The server accepts component `formatVersion` 8 and the Material 3 library is at `version` 29. The version and the component format are provisional until the closing of `epic/m3-scrollable-tabs`; schema, specialization and proposal formats do not change.
 
 - **`layout.scroll` by condition** (component `formatVersion` 8). A slot's `layout.scroll` also takes a condition on the instance's fields, so one slot can scroll in some styles and not in others. `validate_library` refuses an expression in a file below version 8 (`only allowed with formatVersion 8`, at `layout.scroll`).
-- **Material 3 scrollable tab rows.** `primary-scrollable` and `secondary-scrollable` keep `minTabWidth` and `edgePadding` on both sides, as Compose does: what goes past the box is clipped instead of the tabs being cut to the space left.
+- **Material 3 scrollable tab rows.** `PrimaryScrollableTabRow` and `SecondaryScrollableTabRow` keep `minTabWidth` and `edgePadding` on both sides, as Compose does: what goes past the box is clipped instead of the tabs being cut to the space left.
 - **Material 3 `Row` and `Column`.** With `horizontalScroll` or `verticalScroll` set to `true`, their children are no longer cut. A row or column already laid out is listed as "Size differs from its materialization" until Fit; no data moves.
 
 ### Change in 0.141.1 — Material 3 writes `Modifier.weight(…, fill = false)` (stage #5692)
