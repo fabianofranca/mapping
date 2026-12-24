@@ -173,20 +173,16 @@ describe('CanvasController: the drawing mode the person sees', () => {
     p = createArrow(p, { id: 'R2', from: 'T2', to: 'T4' });
     p = {
       ...p,
-      specializations: p.specializations.map((applied) => ({
-        ...applied,
-        spec: {
-          ...applied.spec,
-          layers: applied.spec.layers.map((layer) => ({
-            ...layer,
-            annotationTypes: layer.annotationTypes.map((type) =>
-              type.id === 'text'
-                ? { ...type, arrows: { color: { $token: 'bg' } } }
-                : type,
-            ),
-          })),
-        },
-      })),
+      specializations: p.specializations.map((applied) => {
+        const spec = applied.spec!;
+        const layers = spec.layers.map((layer) => ({
+          ...layer,
+          annotationTypes: layer.annotationTypes.map((type) =>
+            type.id === 'text' ? { ...type, arrows: { color: { $token: 'bg' } } } : type,
+          ),
+        }));
+        return { ...applied, spec: { ...spec, layers } };
+      }),
     };
     store.load(p);
     flush();

@@ -60,7 +60,10 @@ describe('drop on an empty hug slot', () => {
   const project = barWithIcon();
   const drawings = createDrawingCache()(project, catalog, approximateMeasurer, 0);
   const onCanvas = (id: string) =>
-    markingCanvasRectOf(project, project.markings.find((m) => m.id === id)!);
+    markingCanvasRectOf(
+      project,
+      project.markings.find((m) => m.id === id)!,
+    );
   const bar = onCanvas('P');
   const kid = onCanvas('K');
 
@@ -69,7 +72,9 @@ describe('drop on an empty hug slot', () => {
   });
 
   it('the empty actions slot has a box of its own inside the bar', () => {
-    const slot = dropSlotsOf(project, catalog, drawings).find((s) => s.slot === 'actions')!;
+    const slot = dropSlotsOf(project, catalog, drawings).find(
+      (s) => s.slot === 'actions',
+    )!;
     expect(slot.box.width).toBeGreaterThan(0);
     expect(slot.box.width).toBe(slot.box.height);
     expect(slot.box.x + slot.box.width).toBeLessThanOrEqual(bar.x + bar.width);

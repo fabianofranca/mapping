@@ -68,7 +68,9 @@ test('an Icon button dragged to the right end of a top app bar goes into actions
     .getByRole('button', { name: /^Add to container Screens: Top app bar$/ })
     .click();
   const bar = await selectionBox(page);
-  await page.getByRole('button', { name: /^Add inside Top app bar.*: Icon button$/ }).click();
+  await page
+    .getByRole('button', { name: /^Add inside Top app bar.*: Icon button$/ })
+    .click();
   await expect.poll(async () => (await markings(page)).length).toBe(2);
   const child = async () => (await markings(page)).find((m) => m.parentId !== null)!;
   expect((await child()).slot).toBe('navigationIcon');
