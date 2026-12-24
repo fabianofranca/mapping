@@ -3,6 +3,7 @@
 ## Adicionado
 
 - Mirror containers in the format (schema 36): a container may carry `mirrorOf`, the id of the original it repeats. It takes the original's size and settings, has no image or background of its own and holds only its own markings; an inconsistent mirror is reported and repaired without deleting data. An older app opens a project of the new schema read-only.
+- MCP reads and drawing of a mirror: `get_container`, `get_project`, `get_tree`, `list_markings` and `get_code_hints` say which container it mirrors (`mirrorOf`; `mirrors` on an original), and `get_marking_image`, `get_container_file`, `render_*` and `audit_container` show the mirror composed with its original.
 - Proposing a mirror: `add_container` takes `mirrorOf` (the original, with only `name`, `source`, `page`, `beside` or `center` of its own). A proposal that creates or removes one is written at proposal `formatVersion` 25, the review shows "Mirror of: <name>", and a proposal that removes an original lists the removal of its mirrors.
 
 ## Alterado

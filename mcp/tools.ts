@@ -1016,7 +1016,7 @@ export function registerTools(
     'get_container_file',
     {
       description:
-        'Returns the whole image of a container that has a file, scaled down if the longest side exceeds `maxSize`. On a container with only a background (no file) it fails with `container-without-file`: render_container draws such a screen. To see just one marking, use get_marking_image. The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat (e.g. Cursor). Of a mirror it returns the original\'s file with `mirrorOf`; `container-without-file` when the original has none.',
+        "Returns the whole image of a container that has a file, scaled down if the longest side exceeds `maxSize`. On a container with only a background (no file) it fails with `container-without-file`: render_container draws such a screen. To see just one marking, use get_marking_image. The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat (e.g. Cursor). Of a mirror it returns the original's file with `mirrorOf`; `container-without-file` when the original has none.",
       inputSchema: {
         ref: refArg,
         project: optionalProjectArg,
@@ -1073,7 +1073,7 @@ export function registerTools(
     'render_marking',
     {
       description:
-        "Draws, as a PNG image, the component of a container marking and that of its whole subtree (the children), with `zoom`, `drawingMode`, `direction`, `background` and `arrows` (the arrows of the subtree, default on). This is how the agent checks a component's drawing without opening the app. " +
+        "Draws, as a PNG image, the component of a container marking and that of its whole subtree (the children), with `zoom`, `drawingMode`, `direction`, `background` and `arrows` (the arrows of the subtree, default on). This is how the agent checks a component's drawing without opening the app. An own marking of a mirror container draws with its own subtree. " +
         PREVIEW_NOTE +
         RENDER_NOTE,
       inputSchema: {
@@ -1112,7 +1112,7 @@ export function registerTools(
     'render_container',
     {
       description:
-        'Draws, as a PNG image, the components of all the markings of a container (with or without a file), with `zoom`, `drawingMode`, `direction`, `background` and `arrows` (the arrows whose two ends are in the container, drawn after the components, default on; `arrows: false` hides them). On a container without a file it is the same drawing get_marking_image shows. ' +
+        "Draws, as a PNG image, the components of all the markings of a container (with or without a file), with `zoom`, `drawingMode`, `direction`, `background` and `arrows` (the arrows whose two ends are in the container, drawn after the components, default on; `arrows: false` hides them). On a container without a file it is the same drawing get_marking_image shows. A mirror container draws composed: its original's file or background and the drawings of the original's markings (not its arrows), then its own markings. " +
         PREVIEW_NOTE +
         RENDER_NOTE,
       inputSchema: {
