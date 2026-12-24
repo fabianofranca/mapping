@@ -560,6 +560,10 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.141.1 — Material 3 writes `Modifier.weight(…, fill = false)` (stage #5692)
+
+Patch: no tool, argument or error changes, and no format does. The Material 3 reference library (`material3-compose`, `version` 28) cites `{weightFill}` in its Compose `platforms[].layout`, so `get_code_hints` writes `Modifier.weight(<weight>f, fill = false)` for a child of a `row` or `column` with `weightFill: false`, and `Modifier.weight(<weight>f)` when it is absent or `true`. Its migrations from versions 23 to 26 now end at 28, with the same steps. The version is provisional until the closing of `epic/m3-weight-fill`.
+
 ### Change in 0.141.0 — Material 3 like Compose (delivery #5493)
 
 Minor: no tool is added. `plan_library_update` and `update_specialization` run three migration steps that create markings, from table rows (`rows-to-children`) and from fields (`fields-to-children`, `fields-to-anchor`); each step of the report gains `markings`, the number it creates. The Material 3 library has new item types (the items of bars, rails, drawer, tabs, segmented row, menu and carousel are child markings). A tree-only `select` of `get_code_hints` still brings the notices of the types in the tree, in `treeNotices`. The drawing reads `$slot.*`, `anchor.flip` and a slot's `provideTo`. Specialization `formatVersion` 48 and component `formatVersion` 7 are provisional until the closing renumbers them; the project schema is unchanged.

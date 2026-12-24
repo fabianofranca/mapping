@@ -137,3 +137,65 @@ describe('card enabled (decision 3 of #5619)', () => {
     }
   });
 });
+
+describe('weighted child of a row or column (decision 2 of #5692)', () => {
+  interface Child {
+    layout?: { parent?: string; code?: string[] };
+  }
+  interface Tree {
+    tree: { children?: Child[] };
+  }
+
+  /** The `layout` of the one child of a `parent` component, with the child's own `keys`. */
+  async function layoutOf(parent: 'row' | 'column', keys: Partial<IntentNode>) {
+    const tree: IntentNode = {
+      type: T(parent),
+      children: [{ type: T('text'), values: { text: 'Title' }, ...keys }],
+    };
+    const { created } = await applyBatch(ws, [
+      { op: 'create_tree', container: CONTAINER, tree },
+    ]);
+    const root = created.find((c) => c.kind === 'marking' && c.node === 'tree');
+    const result = await ws.mcp.call<Tree>('get_code_hints', {
+      ref: root!.ref,
+      platform: 'compose',
+    });
+    expect(result.isError, JSON.stringify(result.data)).not.toBe(true);
+    return result.data.tree.children![0]!.layout;
+  }
+
+  it.each(['row', 'column'] as const)(
+    'a %s child with weight 1 and weightFill false writes fill = false',
+    async (parent) => {
+      const layout = await layoutOf(parent, { weight: 1, weightFill: false });
+      expect(layout).toEqual({
+        parent,
+        weight: 1,
+        weightFill: false,
+        code: ['Modifier.weight(1f, fill = false)'],
+      });
+    },
+  );
+
+  it.each(['row', 'column'] as const)(
+    'a %s child with weight and no weightFill, or true, writes no fill',
+    async (parent) => {
+      expect((await layoutOf(parent, { weight: 1 }))?.code).toEqual([
+        'Modifier.weight(1f)',
+      ]);
+      expect((await layoutOf(parent, { weight: 2, weightFill: true }))?.code).toEqual([
+        'Modifier.weight(2f)',
+      ]);
+    },
+  );
+
+  it.each(['row', 'column'] as const)(
+    'a %s child with weightFill false and no weight has no weight line',
+    async (parent) => {
+      expect(await layoutOf(parent, { weightFill: false })).toEqual({
+        parent,
+        weightFill: false,
+      });
+    },
+  );
+});
