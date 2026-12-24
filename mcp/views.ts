@@ -64,6 +64,7 @@ import { projectAudit, projectIssuesWithDrawings } from './drawings';
 import { childSlotView, markingSlotsView, typeSlotsView } from './slotViews';
 import { ToolError } from './errors';
 import { Refs } from './items';
+import { mirrorFields, mirrorOfField } from './mirrorViews';
 import { missingTypeRows, variantRefs, variantRows } from './variantViews';
 import {
   arrivalsView,
@@ -815,6 +816,7 @@ export async function containerView(
   );
   return {
     ...containerSummary(refs, image),
+    ...mirrorFields(refs, image),
     // A container without a file has no file: nothing to check.
     exists: image.file === null ? true : absolute !== null,
     path: absolute,
@@ -1004,6 +1006,7 @@ export function projectDetail(refs: Refs, pageQuery?: string): Json {
     ...(listed.hint ? { hint: listed.hint } : {}),
     containers: listed.containers.map((image) => ({
       ...containerSummary(refs, image),
+      ...mirrorOfField(refs, image.id),
       ...variantRefs(refs, image),
       markings: markingsByContainer.get(image.id) ?? 0,
     })),

@@ -18,6 +18,7 @@ import {
   previewFields,
   type OpenArgs,
 } from './renderPreview';
+import { mirrorOfField } from './mirrorViews';
 
 // `get_tree` (stage #3590, phase IT3; `docs/TREE-FORMAT.md`, "Reading a tree"): the trees of a container, of a
 // materialized marking or of an observation marking, each as the `create_tree` entry that creates it again, with
@@ -145,6 +146,7 @@ export async function treeResponse(
     { kind: kind === 'i' ? 'container' : 'marking', id },
   );
   return {
+    ...mirrorOfField(refs, containerId),
     container: refs.ref('i', containerId),
     trees: entries.map((entry) =>
       entryView(refs, entry, args.refs === true, args.nodeRefs === true),
