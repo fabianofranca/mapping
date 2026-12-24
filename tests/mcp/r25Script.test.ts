@@ -101,7 +101,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
     expect(data['summary']).toMatchObject({ types: 61, components: 60 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
-    expect(spec['formatVersion']).toBe(48);
+    expect(spec['formatVersion']).toBe(49);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
     expect(spec['tokens'].values.primary).toMatchObject({
       light: '#6750A4',

@@ -111,7 +111,7 @@ describe('formatVersion 22', () => {
   it('is the current version and the list ends in it', () => {
     expect(SPEC_FORMAT_VERSION).toBe(49);
     expect(SPEC_FORMAT_VERSIONS.at(-1)).toBe(49);
-    expect(SPEC_FORMAT_VERSIONS).toHaveLength(48);
+    expect(SPEC_FORMAT_VERSIONS).toHaveLength(49);
   });
 
   it('accepts the plain-data specialization in zod and in the JSON Schema', () => {

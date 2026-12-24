@@ -72,8 +72,8 @@ function issuesOf(input: unknown): { path: string; message: string }[] {
 }
 
 describe('suggestions on numbers', () => {
-  it('the version of the raise is the current one', () => {
-    expect(SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION).toBe(SPEC_FORMAT_VERSION);
+  it('the version of the raise is 48', () => {
+    expect(SPEC_NUMBER_SUGGESTIONS_FORMAT_VERSION).toBe(48);
   });
 
   it.each(PLACES)('is valid on %s, in the order written', (_, wrap, path) => {
