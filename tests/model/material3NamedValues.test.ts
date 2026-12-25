@@ -237,6 +237,8 @@ describe('Material 3 named values — parity with the loose tokens', () => {
     const UNFOCUSED_HINT = /^text-field-ex1-/;
     const isNew = (k: string): boolean =>
       k.startsWith('card-ex7-') ||
+      // MI7 (#5513): the scrim is a new type.
+      k.startsWith('scrim-ex') ||
       PARENTS.has(now[k]!.id) ||
       REDRAWN.has(now[k]!.id) ||
       ITEM_TYPES.some((t) => k.startsWith(`${t}-ex`));

@@ -117,7 +117,7 @@ The field chooses the resting look of a state for the selected destination; it d
 **What still differs from Compose**
 
 - `arrangement` (wide rails, `WideNavigationRail.kt`): Top starts under the 44 of the top, Center centers the destinations in the whole height and Bottom ends them at the bottom.
-- The scrim (#5513), the expand and collapse animation and the header (`header`: menu button, FAB or logo) are not part of the drawing; the `ModalWideNavigationRail` style draws only the sheet. The modal sheet has no shadow in the composable (the Level2 token is not applied), the same as the drawing.
+- The scrim (mark it with the `scrim` type, over a mirror of the screen: `scrim.md`), the expand and collapse animation and the header (`header`: menu button, FAB or logo) are not part of the drawing; the `ModalWideNavigationRail` style draws only the sheet. The modal sheet has no shadow in the composable (the Level2 token is not applied), the same as the drawing.
 - The narrow rail's width is `hug` with a minimum of 80 (Compose's `widthIn(min = 80)`); the collapsed wide is capped at 96 even with a wider label, like Compose's `actualMinWidth`.
 - The `interaction` is a resting frame: no animated ripple or focus ring (Compose does not define `FocusIndicatorColor` for it in the pinned commit), and no `enabled`.
 
