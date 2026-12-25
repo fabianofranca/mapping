@@ -181,7 +181,7 @@ A project (schema v25) is a set of **pages**, each one a canvas of its own: cont
 
 The two image tools return the **image** (`image` content) and, before it, a JSON text that describes it. Read the text: it says what the image shows.
 
-A **mirror** container draws composed: its original's file or background and the drawings of the original's markings (not its arrows), then its own. `get_container_file` gives the original's file, and `audit_container` measures what the mirror shows.
+A **mirror** container draws composed: its original's file or background and the drawings of the original's markings (not its arrows), then its own. `get_container_file` gives the original's file. `audit_container` measures only the mirror's own markings, over the original's background: audit the original for its findings.
 
 - **`get_marking_image(ref, { padding, mode, outlineChildren, maxSize, format })`**
   - `mode: "crop"` (default): only the marking's crop, in the container's pixels. `padding` (in container pixels, default 0) adds context around it; it is limited to its edges.
