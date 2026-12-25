@@ -349,6 +349,7 @@ export const ptBR: Dictionary = {
   'incomplete.col.reasons': 'Motivos',
 
   'canvas.imageMissing': 'Imagem ausente',
+  'canvas.mirrorTitle': 'Espelho de {name}',
   'canvas.imageError': 'Não foi possível exibir',
 
   'export.title': 'Exportar projeto',

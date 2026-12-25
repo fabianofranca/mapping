@@ -186,6 +186,27 @@ describe('renderDrawnExport', () => {
     expect(read.seen().mounted).toEqual(['near']);
   });
 
+  it("a mirror composes the original's drawings below its own (stage #5513)", async () => {
+    const read = fakeRead();
+    await renderDrawnExport(
+      request({
+        spaceId: 'mr',
+        mirrorOf: 'c1',
+        drawings: map(
+          drawing('original', 'c1', 40),
+          drawing('note', 'c1', 60),
+          drawing('own', 'mr', 80),
+          drawing('other', 'c2', 40),
+        ),
+        floating: new Set(['note']),
+      }),
+    );
+    const above = read.seen().layers[1]!;
+    // The shape that repaints the original, then the groups: the original's (hidden) and the mirror's.
+    expect(above.types).toEqual(['Shape', 'Group', 'Group']);
+    expect(read.seen().mounted.sort()).toEqual(['original', 'own']);
+  });
+
   it('draws only the exported space and leaves the floating markings out', async () => {
     const read = fakeRead();
     await renderDrawnExport(

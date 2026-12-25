@@ -37,6 +37,11 @@ class GuardedImage extends KonvaImage {
 const IMAGE_TITLE_GAP = 4;
 const IMAGE_TITLE_MIN_WIDTH = 48;
 
+/** The file whose bitmap the container shows: its own, or a mirror's original's. */
+export function shownFileOf(image: ProjectContainer, frame: ImageFrame): string | null {
+  return sourceOf(image, frame).file;
+}
+
 export interface ImageNode {
   readonly group: Konva.Group;
   readonly bitmap: KonvaImage;
@@ -62,8 +67,8 @@ export type ImageFrame = Pick<
   /** Mirror containers (mirror id → original id): each shows its original's image or background. */
   readonly mirrors?: Mirrors;
   /**
-   * The project the originals are read from, not cut to the open page, as the person sees it; absent:
-   * the frame's own project.
+   * The project the originals are read from (it holds those off the open page too), as the person
+   * sees it; absent: the frame's own project.
    */
   readonly originals?: Project | null;
 };
@@ -329,7 +334,19 @@ function updateNode(
   } else {
     updatePhoto(node, source, box, state, tokens, zoom, containers);
   }
-  updateTitle(node, image, rect.width, tokens, zoom, containers);
+  const title = titleText(image, source);
+  updateTitle(node, image, title, rect.width, tokens, zoom, containers);
+}
+
+/** The name; without one, the file's, and for a mirror "Mirror of <its original>". */
+function titleText(image: ProjectContainer, source: ProjectContainer): string {
+  if (image.name !== null) return image.name;
+  if (source !== image) return t('canvas.mirrorTitle', { name: labelOf(source) });
+  return labelOf(image);
+}
+
+function labelOf(image: ProjectContainer): string {
+  return image.name ?? image.file ?? t('image.containerUntitled');
 }
 
 /**
@@ -416,10 +433,11 @@ function updatePhoto(
   });
 }
 
-/** Label with the image name (or the file's) right above it. */
+/** Label with `titleText` right above the image. */
 function updateTitle(
   node: ImageNode,
   image: ProjectContainer,
+  text: string,
   width: number,
   tokens: CanvasTokens,
   zoom: number,
@@ -433,7 +451,7 @@ function updateTitle(
   const { size, line, weight } = tokens.type.image;
   node.title.setAttrs({
     visible: true,
-    text: image.name ?? image.file ?? t('image.containerUntitled'),
+    text,
     x: 0,
     y: -(line + IMAGE_TITLE_GAP) / zoom,
     width,

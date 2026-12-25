@@ -40,6 +40,8 @@ export interface DrawnExportRequest {
   readonly drawings: ReadonlyMap<string, LayerDrawing>;
   /** The exported space: a container id, or `null` for the canvas. */
   readonly spaceId: string | null;
+  /** The original of an exported mirror (stage #5513): its drawings are painted below the mirror's own. */
+  readonly mirrorOf?: string;
   /** Floating markings (`derived.floatingMarkings`): never part of the drawn image. */
   readonly floating?: ReadonlySet<string>;
   /** The app's two gates and loader for the `image` node's URL (`remoteImages.ts`). */
@@ -103,13 +105,7 @@ export async function renderDrawnExport(
       onImageLoaded: () => tracker.wake(),
       embeddedLoad: tracker.embedded,
     });
-    const floating = request.floating;
-    const placements: ReadonlyMap<string, Placement> =
-      request.spaceId === null
-        ? new Map()
-        : new Map([[request.spaceId, IDENTITY_PLACEMENT]]);
-    const visible = (d: LayerDrawing): boolean =>
-      d.containerId === request.spaceId && !(floating?.has(d.markingId) ?? false);
+    const { placements, visible } = exportedSpace(layer, request);
     layer.render(request.drawings, visible, placements, 1, region);
     layer.reveal(region, 1);
     await waitForImages(request, layer, tracker);
@@ -121,6 +117,25 @@ export async function renderDrawnExport(
     stage.destroy();
     bitmap?.close();
   }
+}
+
+/**
+ * The exported space at the origin and what is drawn in it: its drawings and, for a mirror, its original's,
+ * repainted by the layer. Floating markings are left out.
+ */
+function exportedSpace(
+  layer: ComponentLayerRenderer,
+  { floating, spaceId, mirrorOf }: DrawnExportRequest,
+) {
+  const placements: ReadonlyMap<string, Placement> =
+    spaceId === null ? new Map() : new Map([[spaceId, IDENTITY_PLACEMENT]]);
+  if (spaceId !== null && mirrorOf !== undefined) {
+    layer.setMirrors(new Map([[spaceId, mirrorOf]]));
+  }
+  const spaces = [spaceId, mirrorOf];
+  const visible = (d: LayerDrawing): boolean =>
+    spaces.includes(d.containerId) && !(floating?.has(d.markingId) ?? false);
+  return { placements, visible };
 }
 
 /** The background in its own layer: a color `Rect` over the region, or the file's bitmap (returned, to be closed). */
