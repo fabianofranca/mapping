@@ -86,6 +86,19 @@ function BrokenRefsWarning({ count }: { readonly count: number }) {
   return <p role="status">{t('page.delete.brokenRefs', { count })}</p>;
 }
 
+/** The mirrors on other pages that "delete the page and everything in it" takes along (stage #5513). */
+function MirrorsWarning({ content }: { readonly content: PageContent }) {
+  if (content.mirrors === 0) return null;
+  return (
+    <p role="status">
+      {t('mirror.deletePageAlso', {
+        mirrors: content.mirrors,
+        markings: content.mirrorMarkings,
+      })}
+    </p>
+  );
+}
+
 export function DeletePageDialog({ id, onClose, onDeleted }: DeleteProps) {
   const { actions, session, store } = useEditor();
   const project = store.committed.value;
@@ -153,6 +166,7 @@ export function DeletePageDialog({ id, onClose, onDeleted }: DeleteProps) {
           onTarget={setTarget}
         />
       )}
+      <MirrorsWarning content={content} />
       <BrokenRefsWarning count={broken} />
       <ThreadsWarning count={lost} />
       {failed && (

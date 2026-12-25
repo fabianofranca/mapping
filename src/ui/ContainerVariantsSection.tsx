@@ -63,7 +63,7 @@ function goToVariant(editor: EditorContextValue, id: string): void {
   });
 }
 
-/** The containers that can still be linked: not this one nor any of its group; the open page first. */
+/** The containers that can still be linked: no mirror, not this one nor any of its group; the open page first. */
 function linkCandidates(
   p: Project,
   image: ProjectContainer,
@@ -72,6 +72,7 @@ function linkCandidates(
   const others = p.containers.filter(
     (c) =>
       c.id !== image.id &&
+      c.mirrorOf === undefined &&
       (image.variantGroup == null || c.variantGroup !== image.variantGroup),
   );
   const here = others.filter((c) => c.pageId === openPageId);
@@ -197,7 +198,9 @@ export function ContainerVariantsSection({
         )}
         <MissingTypes project={project} image={image} />
         <div class="row page-move-row">
-          <LinkMenu image={image} project={project} readOnly={readOnly} />
+          {image.mirrorOf === undefined && (
+            <LinkMenu image={image} project={project} readOnly={readOnly} />
+          )}
           {variants.length > 0 && (
             <Button
               disabled={readOnly}

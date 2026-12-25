@@ -50,6 +50,23 @@ interface EditorDialogsProps {
 const formatSize = (s: { width: number; height: number }) =>
   t('image.dimensions', { width: s.width, height: s.height });
 
+/** The mirrors that go away with the originals, and the markings over them (stage #5513, decision 18). */
+function MirrorsGoAway({
+  impact,
+}: {
+  readonly impact: { readonly mirrors: number; readonly mirrorMarkings: number };
+}) {
+  if (impact.mirrors === 0) return null;
+  return (
+    <p>
+      {t('mirror.deleteAlso', {
+        mirrors: impact.mirrors,
+        markings: impact.mirrorMarkings,
+      })}
+    </p>
+  );
+}
+
 /** Confirmation dialog: Cancel + one action (destructive or primary). */
 function ConfirmDialog({
   title,
@@ -175,6 +192,7 @@ function renderDialog(
           {impact.arrows > 0 && (
             <p>{t('image.deleteArrows', { arrows: impact.arrows })}</p>
           )}
+          <MirrorsGoAway impact={impact} />
           {impact.lockedMarkings > 0 && (
             <p role="alert">
               <strong>
@@ -265,6 +283,7 @@ function renderDialog(
           {impact.arrows > 0 && (
             <p>{t('multi.deleteArrows', { arrows: impact.arrows })}</p>
           )}
+          <MirrorsGoAway impact={impact} />
           {impact.containersStay > 0 && (
             <p>
               {t('marking.deleteContainersStay', { containers: impact.containersStay })}

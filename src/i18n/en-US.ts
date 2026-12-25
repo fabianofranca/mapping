@@ -1376,6 +1376,16 @@ export const enUS = {
   'marking.widthShort': 'W',
   'marking.heightShort': 'H',
   'marking.rectSummary': 'X {x} · Y {y} · {width} × {height} px',
+  'mirror.create': 'Create mirror',
+  'mirror.section': 'Mirror',
+  'mirror.of': 'Mirror of: {name}',
+  'mirror.goToOriginal': 'Go to the original',
+  'mirror.list': 'Mirrors',
+  'mirror.followsOriginal': 'Follows the original',
+  'mirror.deleteAlso':
+    '{mirrors} mirror(s) and {markings} marking(s) over them also go away.',
+  'mirror.deletePageAlso':
+    'Deleting the page also deletes {mirrors} mirror(s) on other pages, with {markings} marking(s) over them.',
   'image.section': 'Image',
   'image.file': 'File',
   'image.size': 'Size',
