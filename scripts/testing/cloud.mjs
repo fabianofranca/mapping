@@ -502,6 +502,22 @@ async function rejectRelativePath(apoioDir, targetPath, cancel) {
 }
 
 /**
+ * A path to open that is not on disk (stage #5674, CL2): the GTK picker would take the typed path,
+ * so closes it with Cancel and throws, as for a relative path.
+ */
+async function rejectMissingPath(apoioDir, targetPath, cancel) {
+  if (fs.existsSync(targetPath)) return;
+  try {
+    await cancel(apoioDir);
+  } catch {
+    // No picker open: the path error is what matters.
+  }
+  throw new Error(
+    `nonexistent path '${targetPath}': no file there; check where it is now`,
+  );
+}
+
+/**
  * `select_folder` of the test scripts: opens the folder picker, resolves the GTK autocomplete list
  * when the folder already has content and then handles the permission prompt (recipe 6).
  * Relative path: cancels the picker and throws (decision 8 of #1256).
@@ -525,6 +541,7 @@ export async function openFile(
   { timeoutMs, cancel = cancelDialog } = {},
 ) {
   await rejectRelativePath(apoioDir, targetPath, cancel);
+  await rejectMissingPath(apoioDir, targetPath, cancel);
   loadEnv(apoioDir);
   return runOpenDialog(targetPath, { timeoutMs });
 }
@@ -2843,7 +2860,7 @@ export const HELP = {
   },
   openFile: {
     sig: 'openFile(apoioDir, caminho, { timeoutMs? })',
-    desc: 'opens a file in the native picker; absolute path (relative: cancels and throws)',
+    desc: 'opens a file in the native picker; absolute path of a file that exists (relative or nonexistent: cancels and throws)',
   },
   saveFile: {
     sig: 'saveFile(apoioDir, caminho, { timeoutMs? })',

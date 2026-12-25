@@ -50,6 +50,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
+- The tab fills its share of a fixed row (`TabRow.kt` line 447); in a scrollable row it has the width of its content, at least the row's `minTabWidth` (`maxOf(minTabWidth, tab)`, line 605).
 - 48 high with text only or icon only, 72 with the icon above the text; a label that wraps makes the tab taller, as `TabBaselineLayout` does. 16 on each side; label in `title-small`, icon 24. Stacked text is placed by baseline (20 from the icon, 9 from the bottom with two lines).
 - The selected tab draws the indicator its row asks for: primary (3 high, rounded top, `primary`, the width of the content and at least 24) or secondary (2 high, `primary`, the width of the tab).
 - Label and icon take the row content color through the provided value; without a row, `primary`.
@@ -57,7 +58,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **What still differs from Compose**
 
-- In a scrollable row the tab has the width of its content, so its label only wraps with a line break in the text.
+- In a scrollable row the label only wraps with a line break in the text.
 - No `badge` and no free content.
 
 ## Accessibility

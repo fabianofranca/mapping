@@ -55,8 +55,14 @@ export const COMPONENT_FORMAT_VERSION_WEIGHT_FILL = 6;
  * `$slot.*` in an earlier version is the error `only allowed with formatVersion 7`.
  */
 export const COMPONENT_FORMAT_VERSION_SLOT_VALUES = 7;
+/**
+ * Version 8 (`component (provisional)`, the "Material 3 scrollable tabs" stage #5674, SC1) lets a slot's `layout.scroll`
+ * be a boolean expression over the instance's fields. An expression there is `only allowed with formatVersion 8` before
+ * it; a literal boolean stays valid from 4.
+ */
+export const COMPONENT_FORMAT_VERSION_SCROLL_CONDITION = 8;
 /** Accepted versions. */
-export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const;
+export const COMPONENT_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 export type ComponentFormatVersion = (typeof COMPONENT_FORMAT_VERSIONS)[number];
 
 // ---------------------------------------------------------------------------------------
@@ -538,12 +544,12 @@ export interface LayoutSpec {
    */
   readonly itemSize?: Expr<'fill' | number>;
   /**
-   * The slot scrolls along its main axis (v4; a literal boolean on a `row`, `column` or `grid` slot; decision 21 of
-   * #5441): a `row` its width, a `column` its height, a `grid` the lines' axis. On that axis only, a `fill` child is
+   * The slot scrolls along its main axis (v4; on a `row`, `column` or `grid` slot; decision 21 of #5441): a literal
+   * boolean or, from version 8, a boolean expression over the instance's fields (`false` by default). A `row` its width, a `column` its height, a `grid` the lines' axis. On that axis only, a `fill` child is
    * its content size (as `hug`), a root `weight` shares nothing and the content may pass the box with no overflow
    * warning; `itemSize` still sets each page's size. `false` is the same as no key. A lazy list's slot.
    */
-  readonly scroll?: boolean;
+  readonly scroll?: BoolExpr;
   /**
    * Grid (`type: "grid"`, v4; exactly one of the four tracks, numbers or expression): `columns`
    * (integer ≥ 1) is Compose's `GridCells.Fixed` and CSS's `repeat(n, 1fr)`, or a list of 1 to 24

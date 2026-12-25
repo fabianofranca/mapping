@@ -1046,11 +1046,11 @@ describe('Material 3 (Compose) library v2 icon set', () => {
 
 describe('components migrated in M1 (text, icon, divider, surface)', () => {
   it.each(MIGRATED)(
-    '%s is format 4 to 7, with no literal color and no literal family',
+    '%s is format 4 to 8, with no literal color and no literal family',
     (id) => {
       const raw = text(`components/${id}.json`);
       const component = JSON.parse(raw) as Rec;
-      expect([4, 5, 6, 7]).toContain(component.formatVersion);
+      expect([4, 5, 6, 7, 8]).toContain(component.formatVersion);
       expect(raw).not.toMatch(/"family":\s*"/);
       // no #hex or rgb()/rgba() in the file (color only through `$token` or `none`; pure layout has no color)
       expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

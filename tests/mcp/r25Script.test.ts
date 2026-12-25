@@ -46,7 +46,7 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     for (const file of components) {
       // Version 27 (formatVersion 49): the components that use `fillMaxWidth` and the like are at formatVersion 5.
       // A4 of #5493: the navigation item components are at formatVersion 7.
-      expect([4, 5, 6, 7]).toContain(
+      expect([4, 5, 6, 7, 8]).toContain(
         readJson(join(dir, 'components', file))['formatVersion'],
       );
     }

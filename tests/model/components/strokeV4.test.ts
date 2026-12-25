@@ -32,7 +32,7 @@ function withStroke(
 
 describe('component format 4', () => {
   it('the accepted versions are 1 to 6', () => {
-    expect([...COMPONENT_FORMAT_VERSIONS]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect([...COMPONENT_FORMAT_VERSIONS]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
   it('cap and join are valid in formatVersion 4', () => {

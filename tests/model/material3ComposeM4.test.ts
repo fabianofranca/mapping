@@ -63,7 +63,9 @@ const shared = buildCatalog(files);
 describe('M4 — navigation and lists in format 4', () => {
   it.each(M4)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(REDRAWN.includes(id) ? 7 : 4);
+    // SC2 of #5674: the `tabs` slot scrolls by condition (component format 8).
+    const redrawn = id === 'tabs' ? 8 : 7;
+    expect(component(id).formatVersion).toBe(REDRAWN.includes(id) ? redrawn : 4);
     expect(raw).not.toMatch(/"family"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
