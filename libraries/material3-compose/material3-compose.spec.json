@@ -17,11 +17,11 @@
       },
       "layout": {
         "row": {
-          "weight": "Modifier.weight({weight}f)",
+          "weight": "Modifier.weight({weight}f{weightFill})",
           "align": "Modifier.align(Alignment.{align})"
         },
         "column": {
-          "weight": "Modifier.weight({weight}f)",
+          "weight": "Modifier.weight({weight}f{weightFill})",
           "align": "Modifier.align(Alignment.{align})"
         },
         "none": {
@@ -36,6 +36,10 @@
               "start": "Top",
               "center": "CenterVertically",
               "end": "Bottom"
+            },
+            "weightFill": {
+              "true": "",
+              "false": ", fill = false"
             }
           },
           "column": {
@@ -43,6 +47,10 @@
               "start": "Start",
               "center": "CenterHorizontally",
               "end": "End"
+            },
+            "weightFill": {
+              "true": "",
+              "false": ", fill = false"
             }
           },
           "none": {
@@ -36199,7 +36207,7 @@
                 "PrimaryScrollableTabRow",
                 "SecondaryScrollableTabRow"
               ],
-              "description": "primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and a start inset of 52)."
+              "description": "primary (3 indicator the size of the content), secondary (2 indicator the width of the tab) or the scrollable version of each (tabs with the width of the content, at least 90, and an edge padding of 52 on both sides)."
             },
             {
               "key": "interaction",

@@ -24,7 +24,14 @@ The properties of each declaration (each row of **Properties**) are reference ta
 
 ## Material 3 (Compose)
 
-Specialization `formatVersion` 49, library `version` 27 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests. The component `formatVersion` is 7 for `$slot.*`, `anchor.flip` and `provideTo` (provisional until the closing).
+Specialization `formatVersion` 49, library `version` 30 (`id` `material3-compose`) that maps the Material Design 3 components (baseline, light **and dark** theme) to Jetpack Compose: each type carries the composable in `code` (`symbol` and `path`), the variants in `variants` (an `outlined` button becomes `OutlinedButton`) and, in `notes`, how to build the slots. It is the ready-to-use library; a frozen copy of an old package, in `tests/fixtures/material3/`, is the fixed base of some tests. The component `formatVersion` is 7 for `$slot.*`, `anchor.flip` and `provideTo` (provisional until the closing).
+
+**Version 29 (stage #5674).** The scrollable tab rows keep `minTabWidth` and `edgePadding` as Compose does: their `tabs` slot scrolls, so each tab is at least `minTabWidth` (empty: 90) and the row is inset `edgePadding` (empty: 52) on both sides, with what goes past the box clipped. The fixed rows still split the width equally. `Row` with `horizontalScroll` and `Column` with `verticalScroll` set to `true` scroll too, so their children are no longer cut. `tabs`, `tab`, `leading-icon-tab`, `row` and `column` are component `formatVersion` 8 (`layout.scroll` by condition; provisional until the closing). No data moves and there is no new `migrations` entry (the ones from versions 23 to 26 now end at 29); a row or column already laid out is listed as "Size differs from its materialization" until Fit.
+
+**Version 28 (stage #5692).** What the version changes, with no new `migrations` entry (`platforms[].layout` is outside the version contract, so nothing in a project's data moves):
+
+- **A weighted child can take only what it needs.** The Compose `platforms[].layout` of `row` and `column` cites `{weightFill}`, so `get_code_hints` writes `Modifier.weight(<weight>f, fill = false)` for a child with `weightFill: false`, and `Modifier.weight(<weight>f)` when it is absent or `true`.
+- **The older migrations now end at 28.** The entries from versions 23 to 26 keep their steps and go to 28, not 27: the validator only rebuilds the fields of each version while the chain reaches the current `version`. A project at 27 has nothing to run.
 
 **Version 27 (delivery #5493, B1).** Compose names for size and layout, with one `migrations` entry from versions 23, 24, 25 and 26 (the older ones reach it through 22 -> 23):
 

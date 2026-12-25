@@ -1,6 +1,6 @@
 {
   "format": "mapping-component",
-  "formatVersion": 5,
+  "formatVersion": 8,
   "id": "row",
   "name": "Row",
   "description": "Compose row: the children are lined up in order, with horizontalArrangementSpacedBy, padding and the alignments of the fields.",
@@ -272,6 +272,9 @@
               "SpaceEvenly": "space-evenly"
             },
             "default": "start"
+          },
+          "scroll": {
+            "$eq": ["horizontalScroll", "true"]
           }
         },
         "clip": true

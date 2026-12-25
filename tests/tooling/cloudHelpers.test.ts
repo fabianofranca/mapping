@@ -1977,6 +1977,28 @@ describe('paletteDrag, absolute path and remembered folder (stage #1256, RT2)', 
     }
   });
 
+  describe('nonexistent path (stage #5674, CL2)', () => {
+    it('openFile cancels the picker (alt+c) and says the file does not exist', async () => {
+      const mod = await load();
+      const apoio = mkdtempSync(path.join(tmpdir(), 'mapping-missing-'));
+      const missing = path.join(apoio, 'cadastro.png');
+      let cancelled = 0;
+      try {
+        await expect(
+          mod.openFile(apoio, missing, {
+            timeoutMs: 100,
+            cancel: async () => {
+              cancelled += 1;
+            },
+          }),
+        ).rejects.toThrow(`nonexistent path '${missing}'`);
+      } finally {
+        rmSync(apoio, { recursive: true, force: true });
+      }
+      expect(cancelled).toBe(1);
+    });
+  });
+
   describe('folder remembered by state() (decision 9)', () => {
     const dom = { title: 'Mapping', url: 'x', dialogs: [], notices: [], focus: null };
     const page = {

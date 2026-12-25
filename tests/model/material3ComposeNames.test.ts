@@ -38,7 +38,7 @@ const WEIGHT_TYPES = [
 ];
 
 describe('Material 3 names (B1): version and format', () => {
-  it('is written at the child markings format version, two versions after 25', () => {
+  it('is written at the child markings format version, at library version 30', () => {
     expect(spec.formatVersion).toBe(SPEC_CHILD_MARKINGS_FORMAT_VERSION);
     expect(spec.version).toBe(30);
   });

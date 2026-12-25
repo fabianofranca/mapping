@@ -384,7 +384,7 @@ describe('validateLibrary: level 1 (each file)', () => {
       miniPackage(),
       'components/mini-button.json',
       ['formatVersion'],
-      8,
+      9,
     );
     const report = validate(files);
     expect(report.ok).toBe(false);
@@ -393,7 +393,7 @@ describe('validateLibrary: level 1 (each file)', () => {
         'error',
         'components/mini-button.json',
         'formatVersion',
-        'expected 1, 2, 3, 4, 5, 6 or 7',
+        'expected 1, 2, 3, 4, 5, 6, 7 or 8',
       ],
     ]);
     // The button does not go through level 3, but the example screen of the origin still uses it and warns.

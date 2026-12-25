@@ -50,6 +50,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
+- The tab fills its share of a fixed row (`TabRow.kt` line 447); in a scrollable row it has the width of its content, at least the row's `minTabWidth` (`maxOf(minTabWidth, tab)`, line 605).
 - 48 high (taller when the label wraps), icon of 24, 8 and the label in `title-small`, centered, with 16 on each side.
 - The selected tab draws the indicator its row asks for: primary (3 high, rounded top, `primary`, the width of the content and at least 24) or secondary (2 high, `primary`, the width of the tab).
 - Label and icon take the row content color through the provided value; without a row, `primary`.

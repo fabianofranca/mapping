@@ -57,7 +57,10 @@ const shared = buildCatalog(files);
 describe('M2 — layout and actions in format 4', () => {
   it.each(M2)('%s is format 4, with no literal color and no literal family', (id) => {
     const raw = text(`components/${id}.json`);
-    expect(component(id).formatVersion).toBe(FORMAT_5_TYPES.has(id) ? 5 : 4);
+    // SC2 of #5674: `row` and `column` scroll by condition (component format 8).
+    const scrolls = id === 'row' || id === 'column';
+    const format = scrolls ? 8 : FORMAT_5_TYPES.has(id) ? 5 : 4;
+    expect(component(id).formatVersion).toBe(format);
     expect(raw).not.toMatch(/"family":\s*"/);
     expect(raw).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(raw).not.toMatch(/rgba?\(/);
