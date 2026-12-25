@@ -1,6 +1,7 @@
 import { useId } from 'preact/hooks';
 import { t } from '../i18n';
 import { READING_DIRECTIONS, type ProjectContainer } from '../model';
+import { FollowsOriginalField } from './ContainerMirrorSection';
 import { Select } from './controls';
 import { useEditor } from './EditorContext';
 import { Property } from './PropertyGrid';
@@ -21,6 +22,9 @@ export function ContainerDirectionField({
 }: ContainerDirectionFieldProps) {
   const { actions } = useEditor();
   const id = useId();
+  if (image.mirrorOf !== undefined) {
+    return <FollowsOriginalField label={t('direction.label')} />;
+  }
   return (
     <Property label={t('direction.label')} for={id} hint={t('direction.containerHint')}>
       <Select

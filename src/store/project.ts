@@ -816,6 +816,12 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
           return model.removeContainer(p, containerId, settleOptions(p));
         }),
       ),
+    /**
+     * A mirror of the container (of its original, when it is a mirror) on the original's page, to its right with
+     * its scale (stage #5513, decision 12). One undo entry; returns the mirror's id.
+     */
+    createMirror: (originalId: string) =>
+      create((id) => (p) => model.createMirror(p, originalId, { id }, settleOptions(p))),
     /** Container without a file: an image without a file, with a size and a background color. */
     addBackgroundContainer: (args: {
       readonly name: string | null;
