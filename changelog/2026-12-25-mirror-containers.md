@@ -1,4 +1,4 @@
-# Mirror containers — [Não lançado] (épico `epic/mirror-containers`, PR #5906, MCP 0.144.0, schema v36)
+# Mirror containers — 2026-12-25 (épico `epic/mirror-containers`, PR #5906, MCP 0.144.0, schema v36)
 
 ## Adicionado
 

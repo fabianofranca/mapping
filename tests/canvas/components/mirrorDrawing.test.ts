@@ -21,6 +21,8 @@ import { canvasProject, editorFor, fakeContext, frameOf } from '../harness';
 interface Fill {
   readonly color: string;
   readonly matrix: readonly number[];
+  /** The native `[shadowBlur, shadowOffsetX, shadowOffsetY]` in force. */
+  readonly shadow: readonly number[];
 }
 
 type Matrix = [number, number, number, number, number, number];
@@ -61,7 +63,12 @@ function recordingContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
       const [a, b, c, d, e, f] = matrix;
       return { a, b, c, d, e, f };
     },
-    fill: () => log.push({ color: String(base.fillStyle), matrix }),
+    fill: () =>
+      log.push({
+        color: String(base.fillStyle),
+        matrix,
+        shadow: [base.shadowBlur, base.shadowOffsetX, base.shadowOffsetY],
+      }),
   };
   return new Proxy(base, {
     get: (target, key) =>
@@ -147,13 +154,18 @@ function setup() {
       .filter((f) => f.color === color)
       .map((f) => f.matrix);
   };
+  /** The native shadow of each fill of `color` in the last `paint`. */
+  const shadows = (color: string): (readonly number[])[] =>
+    (fills.get(konvaLayer.getCanvas()._canvas) ?? [])
+      .filter((f) => f.color === color)
+      .map((f) => f.shadow);
   const nodeCount = (): number => konvaLayer.find(() => true).length;
   /** A drag group in another layer, above, as in the app. */
   const overlay = new Konva.Layer();
   stage.add(overlay);
   const target = new Konva.Group();
   overlay.add(target);
-  return { konvaLayer, layer, paint, nodeCount, overlay, target };
+  return { konvaLayer, layer, paint, shadows, nodeCount, overlay, target };
 }
 
 describe('ComponentLayerRenderer with mirrors', () => {
@@ -268,6 +280,33 @@ describe('ComponentLayerRenderer with mirrors', () => {
     expect(paint(RED)).toEqual([
       [1, 0, 0, 1, 400, 0],
       [1, 0, 0, 1, 50, 20],
+    ]);
+  });
+
+  it('scales the shadow of a drawing with the mirror, not with its original', () => {
+    const { layer, paint, shadows } = setup();
+    const plain = drawing('a', 'original', RED);
+    const shadowed: LayerDrawing = {
+      ...plain,
+      root: {
+        ...plain.root,
+        effects: [{ color: '#000000', blur: 16, offset: { x: 4, y: 8 } }],
+      },
+    };
+    layer.setMirrors(MIRRORS);
+    layer.render(
+      toMap(shadowed),
+      all,
+      new Map([
+        ['original', { x: 50, y: 20, scale: 1 }],
+        ['mirror', { x: 400, y: 0, scale: 0.25 }],
+      ]),
+    );
+    paint(RED);
+    const ratio = window.devicePixelRatio;
+    expect(shadows(RED)).toEqual([
+      [4 * ratio, 1 * ratio, 2 * ratio],
+      [16 * ratio, 4 * ratio, 8 * ratio],
     ]);
   });
 

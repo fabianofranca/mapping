@@ -341,6 +341,10 @@ describe('mirrors in the delete dialogs (stage #5513, MI6)', () => {
     expect(
       dialog.getByText(t('mirror.deletePageAlso', { mirrors: 1, markings: 1 })),
     ).toBeTruthy();
+    // It is said of discarding only: moving the content keeps the mirrors.
+    expect(t('mirror.deletePageAlso', { mirrors: 1, markings: 1 })).toContain(
+      t('page.delete.discard').replace(/^./, (c) => c.toLowerCase()),
+    );
   });
 
   it('a page without mirrored originals says nothing about mirrors', () => {

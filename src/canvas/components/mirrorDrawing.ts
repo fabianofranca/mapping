@@ -3,6 +3,7 @@
 // nodes stay in the original's group; `ComponentLayerRenderer` mounts and shows them when they are on
 // screen at the original or at any of its mirrors. Without mirrors nothing here runs.
 import type { SceneCanvas } from 'konva/lib/Canvas';
+import type { SceneContext } from 'konva/lib/Context';
 import Konva from 'konva/lib/Core';
 import { Shape } from 'konva/lib/Shape';
 import type { Placement } from '../../model';
@@ -238,7 +239,8 @@ export class MirrorDrawing {
     const own = from === to ? null : this.host.screenBox(drawing, from);
     const wanted = own && this.host.screenBox(drawing, to);
     if (!own || !wanted) {
-      node.drawScene(canvas, parent);
+      // The same scale needs nothing; a screen-pixel node ends up at its original's scale.
+      withShadowScale(canvas, to / from, () => node.drawScene(canvas, parent));
       return;
     }
     const ratio = wanted.k / own.k;
@@ -247,6 +249,31 @@ export class MirrorDrawing {
     context.scale(ratio, ratio);
     node.drawScene(canvas, parent);
     context.restore();
+  }
+}
+
+/**
+ * Konva casts its own shadows at the node's scale, which is the original's, whatever transform is in
+ * force: rescales them by `factor` while `draw` runs. The other shadows read the context's transform.
+ */
+function withShadowScale(canvas: SceneCanvas, factor: number, draw: () => void): void {
+  if (factor === 1) {
+    draw();
+    return;
+  }
+  const context = canvas.getContext() as SceneContext;
+  const own = Object.getPrototypeOf(context) as SceneContext;
+  context._applyShadow = (shape: Konva.Shape) => {
+    own._applyShadow.call(context, shape);
+    const native = context._context;
+    native.shadowBlur *= factor;
+    native.shadowOffsetX *= factor;
+    native.shadowOffsetY *= factor;
+  };
+  try {
+    draw();
+  } finally {
+    Reflect.deleteProperty(context, '_applyShadow');
   }
 }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
   addContainer,
+  canReplaceImage,
   containerBackgroundColor,
   containerDeletionImpact,
   createMarking,
@@ -222,6 +223,19 @@ describe('the follow (decision 10)', () => {
     expect(image(p, 'R').density).toBe(image(p, 'I1').density);
     expect(marking(p, 'D').rect).toEqual({ x: 200, y: 200, width: 400, height: 200 });
     expect(image(p, 'R').placement.scale).toBe(image(before, 'R').placement.scale / 2);
+  });
+
+  it('says beforehand that a locked mirror, or a locked marking in it, blocks a new size', () => {
+    const bigger = { width: 8000, height: 6000 };
+    const same = { width: 4000, height: 3000 };
+    for (const p of [
+      setImageLocked(mirrored(), 'R', true),
+      setMarkingLocked(mirrored(), 'D', true),
+    ]) {
+      expect(canReplaceImage(p, 'I1', bigger)).toBe(false);
+      expect(canReplaceImage(p, 'I1', same)).toBe(true);
+    }
+    expect(canReplaceImage(mirrored(), 'I1', bigger)).toBe(true);
   });
 
   it('a locked marking of a mirror blocks a rescaling replacement', () => {

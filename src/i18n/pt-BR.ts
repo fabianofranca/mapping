@@ -1394,7 +1394,7 @@ export const ptBR: Dictionary = {
   'mirror.deleteAlso':
     '{mirrors} espelho(s) e {markings} marcação(ões) sobre eles também saem.',
   'mirror.deletePageAlso':
-    'Excluir a página também exclui {mirrors} espelho(s) em outras páginas, com {markings} marcação(ões) sobre eles.',
+    'Ao apagar a página e tudo nela, {mirrors} espelho(s) em outras páginas também são excluídos, com {markings} marcação(ões) sobre eles.',
   'image.section': 'Imagem',
   'image.file': 'Arquivo',
   'image.size': 'Tamanho',
