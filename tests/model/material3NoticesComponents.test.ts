@@ -477,7 +477,7 @@ describe('required parameters get the default the drawing uses', () => {
       JSON.parse(text('material3-compose.spec.json')) as {
         migrations: { to: number; steps: Record<string, unknown>[] }[];
       }
-    ).migrations.filter((m) => m.to === 27);
+    ).migrations.filter((m) => m.to === 30);
     expect(migrations.length).toBeGreaterThan(0);
     for (const m of migrations) {
       expect(m.steps).toContainEqual({

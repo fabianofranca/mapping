@@ -85,6 +85,7 @@ const NO_ROLE = [
   ],
   ...['divider', 'scaffold', 'surface', 'box', 'row', 'column', 'lazy-column'],
   ...['lazy-row', 'lazy-vertical-grid', 'flow-row', 'spacer', 'horizontal-pager'],
+  'scrim',
   'transition', // B4: an arrow-only type, so it has no role
 ];
 
@@ -187,10 +188,10 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
       [4, 22],
       [5, 22],
       [22, 23],
-      [23, 27], // versions 24 and 25 (the Scaffold column; no sheets) have no step of their own
-      [24, 27],
-      [25, 27],
-      [26, 27],
+      [23, 30], // versions 24 and 25 (the Scaffold column; no sheets) have no step of their own
+      [24, 30],
+      [25, 30],
+      [26, 30],
     ]);
     for (const migration of (spec.migrations ?? []).filter((m) => m.to === 22))
       expect(migration.steps.every((s) => s.op === 'fill-field')).toBe(true);

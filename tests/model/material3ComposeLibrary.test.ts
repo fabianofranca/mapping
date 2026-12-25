@@ -1135,10 +1135,10 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [4, 22],
       [5, 22],
       [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step of their own
-      [23, 27], // version 27 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
-      [24, 27],
-      [25, 27],
-      [26, 27], // version 26 (C1 of #5619) has no migration step of its own
+      [23, 30], // version 30 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
+      [24, 30],
+      [25, 30],
+      [26, 30], // version 26 (C1 of #5619) has no migration step of its own
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -1766,7 +1766,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'navigation-rail',
       old: 'compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.',
-      neu: 'compose: the drawing has no scrim, and `ModalWideNavigationRail` draws only the sheet; mark the scrim as a separate marking.',
+      neu: 'compose: `ModalWideNavigationRail` draws only the sheet; mark its scrim as a `scrim` marking under it, over a mirror of the screen.',
     },
     {
       type: 'short-navigation-bar-item',
@@ -1776,7 +1776,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'navigation-drawer',
       old: "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
-      neu: 'compose: the drawing is only the sheet, without the scrim of `ModalNavigationDrawer`; mark the scrim as a separate marking.',
+      neu: 'compose: the drawing is only the sheet; mark the scrim of `ModalNavigationDrawer` as a `scrim` marking under it, over a mirror of the screen.',
     },
     {
       type: 'tabs',
