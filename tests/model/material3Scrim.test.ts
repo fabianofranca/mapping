@@ -9,7 +9,7 @@ describe('the scrim type', () => {
     const type = typeOf('scrim');
     const color = type.fields.find((f) => f.key === 'color');
     expect(color).toMatchObject({ type: 'enum' });
-    expect(color!.default).toBeUndefined();
+    expect(color).not.toHaveProperty('default');
     expect(color!.description).toContain('scrim.copy(alpha = 0.32f)');
     expect(text('components/scrim.json')).toContain('"alpha": 0.32');
     expect(text('docs/scrim.md')).toMatch(/mirror/);
