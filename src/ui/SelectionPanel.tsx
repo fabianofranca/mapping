@@ -73,6 +73,9 @@ export function SelectionPanel({
   const { actions, review } = useEditor();
   const shown = review.derived.shownProject.value;
   const project = given === undefined ? shown : given;
+  // A mirror and its original may be on different pages: the project in view is cut to the open one.
+  const across = review.derived.shownAcrossPages.value;
+  const mirrorProject = across && project === shown ? across : project;
   const ext = useDetailsExtension();
   const deleteBlocked = usePrincipalOnly('delete', image ? [image.id] : []);
   const nameId = useId();
@@ -277,7 +280,7 @@ export function SelectionPanel({
         anchor={{ kind: 'container', id: image.id }}
         onOpenSettings={onOpenSettings}
       />
-      {project && <ContainerMirrorSection project={project} image={image} />}
+      {mirrorProject && <ContainerMirrorSection project={mirrorProject} image={image} />}
       <ContainerDesignSection image={image} />
       <ContainerVariantsSection image={image} readOnly={structural} />
       <PerspectivesSection itemId={image.id} readOnly={structural} />

@@ -274,13 +274,16 @@ function stillApplicable(p: Proposal, c: Change, status: ProposalStatus): boolea
 
 /**
  * The created container as a plain background container (only its place matters), whole. Without a
- * `placement` there is no place to hold.
+ * `placement` there is no place to hold. It is no mirror: it holds canvas space only, and the delete
+ * count must not take it for one.
  */
 function plainStandIn(to: unknown): ProjectContainer | null {
   const c = to as Partial<ProjectContainer> | null;
   if (c?.placement === undefined) return null;
+  const plain: ProjectContainer = { ...(c as ProjectContainer) };
+  Reflect.deleteProperty(plain, 'mirrorOf');
   return {
-    ...(c as ProjectContainer),
+    ...plain,
     pageId: c.pageId ?? '',
     name: null,
     parentId: null,

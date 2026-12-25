@@ -158,6 +158,55 @@ describe('Details of an original', () => {
   });
 });
 
+// The panel is given the project in view, which is cut to the open page.
+describe('the project in view, cut to the open page', () => {
+  function setupCut(id: string, pageId: string) {
+    const harness = createHarness(world());
+    harness.context.session.page.open(pageId);
+    renderLive(harness, () => {
+      const shown = harness.context.review.derived.shownProject.value!;
+      return (
+        <SelectionPanel
+          project={shown}
+          image={shown.containers.find((c) => c.id === id) ?? null}
+          display={undefined}
+          readOnly={false}
+          busy={false}
+          onReplace={() => undefined}
+          onDelete={() => undefined}
+        />
+      );
+    });
+    return { harness, user: userEvent.setup() };
+  }
+
+  it('a mirror names the original of another page and goes there', async () => {
+    const { harness, user } = setupCut('S', 'PG2');
+    expect(section().textContent).toContain(
+      t('mirror.of', {
+        name: t('variants.onPage', { name: 'Home', page: 'Page 1' }),
+      }),
+    );
+    await user.click(button(t('mirror.goToOriginal')) as HTMLElement);
+    expect(harness.context.session.page.openId()).toBe('PG1');
+    expect(harness.ui.selection.value).toEqual({ kind: 'image', id: 'I1' });
+  });
+
+  it('an original lists the mirrors of every page', () => {
+    setupCut('I1', 'PG1');
+    const rows = within(section())
+      .getAllByRole('button')
+      .filter((el) => el.closest('li'));
+    expect(rows.map((el) => el.textContent)).toEqual([
+      t('canvas.mirrorTitle', { name: 'Home' }),
+      t('variants.onPage', {
+        name: t('canvas.mirrorTitle', { name: 'Home' }),
+        page: 'Page 2',
+      }),
+    ]);
+  });
+});
+
 describe('read-only', () => {
   it('keeps the navigation', async () => {
     const { harness, user } = setup(world(), 'R', true);

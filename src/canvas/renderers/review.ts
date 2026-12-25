@@ -39,6 +39,7 @@ import {
   type ReviewLabelSource,
 } from '../reviewLabels';
 import type { CanvasTokens } from '../theme';
+import { mirrorMarkOffset } from './mirrorMark';
 import {
   HALO_WIDTH,
   STRIKE_HEIGHT,
@@ -349,6 +350,17 @@ function splitNames(
   return { fixed, floating };
 }
 
+/** Where the removed one's name is anchored: after the `mirror` icon of a named mirror's title. */
+function labelAnchor(
+  { shape, rect }: ShownShape,
+  tokens: CanvasTokens,
+  zoom: number,
+): Rect {
+  if (!shape.mirrorMark) return rect;
+  const offset = mirrorMarkOffset(tokens, zoom);
+  return { ...rect, x: rect.x + offset, width: Math.max(0, rect.width - offset) };
+}
+
 /** The labels of a frame that `placeReviewLabels` positions: their requests and their texts. */
 class LabelBatch {
   private readonly texts = new Map<string, KonvaText>();
@@ -640,7 +652,8 @@ export class ReviewRenderer {
     const index = frame.project ? projectIndex(frame.project) : null;
     for (const item of floating) {
       const container = containerRect(item.shape, index, placements);
-      batch.add(item.shape.key, item.node.name, item.rect, LABEL_PLACES, container);
+      const anchor = labelAnchor(item, tokens, zoom);
+      batch.add(item.shape.key, item.node.name, anchor, LABEL_PLACES, container);
     }
     batch.place(obstacles);
     for (const item of floating) this.drawStrike(item.node, true, zoom, tokens);

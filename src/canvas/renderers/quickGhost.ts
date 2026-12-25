@@ -5,8 +5,10 @@
 // theme or the zoom scale change. Konva details live here; the data comes from `quickGhost.ts`.
 import Konva from 'konva/lib/Core';
 import { Grayscale } from 'konva/lib/filters/Grayscale';
-import type { Placement } from '../../model';
+import { imageCanvasRect, projectIndex, type Placement, type Rect } from '../../model';
 import type { ComponentLayerRenderer } from '../components/componentLayer';
+import type { Mirrors } from '../components/mirrorDrawing';
+import { unionRect } from '../minimap';
 import type { Frame, QuickFrame } from '../frame';
 import { sameGhost } from '../quickGhost';
 import { visibleArea } from '../frame';
@@ -21,8 +23,10 @@ export type MakeDrawings = (
 
 export type QuickGhostFrame = Pick<
   Frame,
-  'quickGhost' | 'tokens' | 'locale' | 'viewport'
+  'quickGhost' | 'tokens' | 'locale' | 'viewport' | 'mirrors'
 >;
+
+const NO_MIRRORS: Mirrors = new Map();
 
 /** The ghost shows whole: the review marks cull against this canvas area, so pan never changes them. */
 const HALF_CANVAS = 1e7;
@@ -39,6 +43,7 @@ export class QuickGhostRenderer {
   private drawn: QuickFrame | null = null;
   private tokens: Frame['tokens'] | null = null;
   private locale: Frame['locale'] | null = null;
+  private mirrors: Mirrors = NO_MIRRORS;
   private scale = 0;
   /** An embedded image finished loading, or a remote one changed: the bitmap is stale. */
   private stale = false;
@@ -95,6 +100,7 @@ export class QuickGhostRenderer {
       last === null ||
       this.tokens !== frame.tokens ||
       this.locale !== frame.locale ||
+      this.mirrors !== (frame.mirrors ?? NO_MIRRORS) ||
       this.scale !== frame.viewport.scale ||
       !sameGhost(last.ghost, quick.ghost)
     );
@@ -113,6 +119,9 @@ export class QuickGhostRenderer {
       this.drawings.destroy();
       this.drawings = this.makeDrawings(this.drawingsGroup, () => this.markStale());
     }
+    this.mirrors = frame.mirrors ?? NO_MIRRORS;
+    // A ghost marking of a mirrored original shows on its mirrors too, as its drawing will.
+    this.drawings.setMirrors(this.mirrors);
     this.drawings.render(quick.ghost.drawings, () => true, placements, scale, null);
     this.drawings.setZoom(scale);
     const size = { width: 2 * HALF_CANVAS * scale, height: 2 * HALF_CANVAS * scale };
@@ -137,7 +146,7 @@ export class QuickGhostRenderer {
     this.locale = frame.locale;
     this.scale = scale;
     this.stale = false;
-    this.cacheBitmap(scale);
+    this.cacheBitmap(scale, mirroredAreas(quick, this.mirrors, placements));
   }
 
   /** No quick review: the content goes away (once). Returns `true` if it touched anything. */
@@ -202,14 +211,16 @@ export class QuickGhostRenderer {
    * and not per frame. A tainted canvas (remote image) or an empty group makes Konva throw or skip:
    * the ghost then stays a live translucent group (opacity only), never a crash.
    */
-  private cacheBitmap(scale: number): void {
+  private cacheBitmap(scale: number, mirrored: readonly Rect[]): void {
     try {
-      const box = this.group.getClientRect({ skipTransform: true });
+      const own = this.group.getClientRect({ skipTransform: true });
+      // A mirror's shape has no size of its own: its area is added, or the bitmap would cut it off.
+      const box = mirrored.reduce(unionRect, own);
       if (!(box.width > 0 && box.height > 0)) return;
       const side = Math.max(box.width, box.height);
       const density = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
       const pixelRatio = Math.max(0.05, Math.min(scale * density, MAX_CACHE_SIDE / side));
-      this.group.cache({ pixelRatio });
+      this.group.cache(mirrored.length === 0 ? { pixelRatio } : { ...box, pixelRatio });
     } catch {
       this.releaseCache();
     }
@@ -219,4 +230,23 @@ export class QuickGhostRenderer {
     this.drawings.destroy();
     this.group.destroy();
   }
+}
+
+/** The canvas areas of the mirrors that repaint a ghost drawing. */
+function mirroredAreas(
+  quick: QuickFrame,
+  mirrors: Mirrors,
+  placements: ReadonlyMap<string, Placement>,
+): readonly Rect[] {
+  if (mirrors.size === 0) return [];
+  const { containers } = projectIndex(quick.preview);
+  const ghosted = new Set(
+    [...quick.ghost.drawings.keys()].map((id) => quick.ghost.spots.get(id)?.containerId),
+  );
+  return [...mirrors].flatMap(([mirrorId, originalId]) => {
+    const mirror = containers.get(mirrorId);
+    const placement = placements.get(mirrorId);
+    if (!ghosted.has(originalId) || !mirror || !placement) return [];
+    return [imageCanvasRect(mirror, placement)];
+  });
 }
