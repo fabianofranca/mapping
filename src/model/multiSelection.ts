@@ -1,3 +1,4 @@
+import { mirrorSource, withMirrorIds } from './mirrorIndex';
 import { releasedAnchors } from './anchorRelease';
 import { withAnchoredFollowers } from './anchors';
 import { arrowIdsAttachedTo, withoutArrows } from './arrows';
@@ -480,11 +481,17 @@ function removedMarkingIds(p: Project, selected: ResolvedItems): Set<string> {
     for (const d of descendantsOf(p, id)) ids.add(d.id);
   }
   if (selected.containers.size > 0) {
+    const containers = removedContainerIds(p, selected);
     for (const m of p.markings) {
-      if (m.containerId !== null && selected.containers.has(m.containerId)) ids.add(m.id);
+      if (m.containerId !== null && containers.has(m.containerId)) ids.add(m.id);
     }
   }
   return ids;
+}
+
+/** Containers that go away: the selected ones and their mirrors. */
+function removedContainerIds(p: Project, selected: ResolvedItems): ReadonlySet<string> {
+  return withMirrorIds(p, new Set(selected.containers.keys()));
 }
 
 /** Arrows that go away: the selected ones and those attached to any marking that goes away. */
@@ -501,13 +508,14 @@ function removedArrowIds(
 /** The deletion itself, without the lock or the settle: also serves to count the impact. */
 function cascadeRemoveItems(p: Project, selected: ResolvedItems): Project {
   const markingIds = removedMarkingIds(p, selected);
+  const containers = removedContainerIds(p, selected);
   return withoutArrows(
     {
       ...p,
       containers:
-        selected.containers.size === 0
+        containers.size === 0
           ? p.containers
-          : p.containers.filter((c) => !selected.containers.has(c.id)),
+          : p.containers.filter((c) => !containers.has(c.id)),
       markings: releasedAnchors(p, markingIds).filter((m) => !markingIds.has(m.id)),
       annotations: p.annotations.filter((a) => !markingIds.has(a.markingId)),
     },
@@ -523,6 +531,10 @@ export interface ItemsDeletionImpact {
   readonly markings: number;
   /** Selected containers, which go away. */
   readonly containers: number;
+  /** Mirrors of those containers that were not selected: they go away too. */
+  readonly mirrors: number;
+  /** The markings of those mirrors (not counted in `markings`). */
+  readonly mirrorMarkings: number;
   /** Arrows that go away: the selected ones and those attached to any marking that goes away. */
   readonly arrows: number;
   /** Annotations that go away: those of all the markings and arrows that go away. */
@@ -536,6 +548,21 @@ export interface ItemsDeletionImpact {
   readonly containersStay: number;
   /** References between annotations that the deletion would break. */
   readonly brokenRefs: number;
+}
+
+/** The markings that only go away because their mirror does. */
+function mirrorOnlyMarkings(
+  p: Project,
+  selected: ResolvedItems,
+  containers: ReadonlySet<string>,
+): number {
+  if (containers.size === selected.containers.size) return 0;
+  return p.markings.filter(
+    (m) =>
+      m.containerId !== null &&
+      containers.has(m.containerId) &&
+      !selected.containers.has(m.containerId),
+  ).length;
 }
 
 /**
@@ -554,6 +581,8 @@ export function itemsDeletionImpact(
   const removed = removedMarkingIds(p, selected);
   const arrowIds = removedArrowIds(p, selected, removed);
   const index = projectIndex(p);
+  const containers = removedContainerIds(p, selected);
+  const mirrorMarkings = mirrorOnlyMarkings(p, selected, containers);
   let annotations = 0;
   for (const a of p.annotations) {
     if (removed.has(a.markingId) || arrowIds.has(a.markingId)) annotations++;
@@ -572,12 +601,14 @@ export function itemsDeletionImpact(
       lockedMarkings++;
     }
     for (const c of index.containersByParent.get(id) ?? []) {
-      if (!selected.containers.has(c.id)) containersStay++;
+      if (!containers.has(c.id)) containersStay++;
     }
   }
   return {
-    markings: removed.size,
+    markings: removed.size - mirrorMarkings,
     containers: selected.containers.size,
+    mirrors: containers.size - selected.containers.size,
+    mirrorMarkings,
     arrows: arrowIds.size,
     annotations,
     lockedMarkings,
@@ -598,7 +629,11 @@ function leavesWithSelection(
   selected: ResolvedItems,
   removedMarkings: () => ReadonlySet<string>,
 ): boolean {
-  if (item.kind === 'image') return false;
+  // A mirror goes with its original (decision 6).
+  if (item.kind === 'image') {
+    const original = mirrorSource(p, item.id);
+    return original !== null && selected.containers.has(original.id);
+  }
   if (item.kind === 'arrow') {
     const arrow = selected.arrows.get(item.id);
     if (!arrow) return false;
@@ -607,7 +642,7 @@ function leavesWithSelection(
   }
   const marking = selected.markings.get(item.id);
   if (!marking || marking.containerId === null) return false;
-  if (selected.containers.has(marking.containerId)) return true;
+  if (removedContainerIds(p, selected).has(marking.containerId)) return true;
   return ancestorsOf(p, marking.id).some((a) => selected.markings.has(a.id));
 }
 

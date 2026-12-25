@@ -142,9 +142,9 @@ describe('#105 and decision 29: `initialText` draws one bullet per character', (
 
   it('`hasText` leaves with a `remove-field` step and the code passes no text', () => {
     expect(fieldKeys('secure-text-field')).not.toContain('hasText');
-    const to29 = spec.migrations!.filter((m) => m.to === 29);
-    expect(to29).toHaveLength(4);
-    for (const migration of to29) {
+    const to30 = spec.migrations!.filter((m) => m.to === 30);
+    expect(to30).toHaveLength(4);
+    for (const migration of to30) {
       expect(migration.steps).toContainEqual({
         op: 'remove-field',
         type: 'secure-text-field',

@@ -1,3 +1,4 @@
+import { followOriginal, requireNotMirror } from './mirrorIndex';
 import { effectiveDensity } from './density';
 import { fail } from './errors';
 import { isRecord } from './isRecord';
@@ -300,6 +301,7 @@ export function setContainerClass(
 ): Project {
   const container = projectIndex(p).containers.get(containerId);
   if (container === undefined) return fail('not-found', containerId);
+  requireNotMirror(container);
   checkClassName(set, 'set');
   if (classId !== null) checkClassName(classId, 'class');
   const current = container.classes ?? {};
@@ -308,10 +310,8 @@ export function setContainerClass(
   const { [set]: removed, ...others } = current;
   void removed;
   const next = classId === null ? others : { ...current, [set]: classId };
-  return {
-    ...p,
-    containers: updateById(p.containers, containerId, (c) => withClasses(c, next)),
-  };
+  const containers = updateById(p.containers, containerId, (c) => withClasses(c, next));
+  return followOriginal({ ...p, containers }, containerId);
 }
 
 // ---- Validation (`parseSpec`) -----------------------------------------------------------------

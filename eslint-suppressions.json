@@ -279,11 +279,6 @@
       "count": 4
     }
   },
-  "src/model/containers.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/model/exif.ts": {
     "complexity": {
       "count": 1

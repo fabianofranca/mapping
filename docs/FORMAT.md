@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v35)
+# Format of `mapping.json` (schema v36)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -102,7 +102,7 @@ such as `M1` in the examples are valid too). Colors are `#RRGGBB`.
 
 | Field              | Type    | Description                                                                                                                                 |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`    | `35`    | Schema version.                                                                                                                             |
+| `schemaVersion`    | `36`    | Schema version.                                                                                                                             |
 | `revision`         | integer | Write counter (v6, see below).                                                                                                              |
 | `app`              | string  | Always `"mapping"` (reading also accepts `"mapeador-imagens"`).                                                                             |
 | `coordinateSystem` | string  | Always `"image-pixels-exif-oriented"`: image pixels, EXIF applied.                                                                          |
@@ -132,7 +132,7 @@ in the project; `null` in the container without a file, v10: see below); `width`
 `pageId` (v21: the page the container lives on; see "Fields of v21 (pages)");
 `markingColor` (`null` or color); `locked` (boolean, v5: see below); `source` (`null` or source, v8:
 see below); `background` (`null`, a `#RRGGBB` color or, since v24, `{ "$token": "<name>" }`; v10: the background of the container without a file; see "Fields of v24");
-`drawingMode` (v18, optional: the drawing mode that the container pins, a map axis → entry since v24; see "Fields of v18" and "Fields of v24"); `direction` (v20, optional: the reading direction that the container pins, `ltr` or `rtl`; see "Fields of v20"); `density` (v19, optional: image pixels per component unit; see "Fields of v19"). `classes` (v23, optional: the container classes the container is in, a map `set id → class id` of the chosen sets; see "Fields of v23"). `variantGroup` (v26, optional: the group of containers that are variants of the same screen; see "Fields of v26").
+`drawingMode` (v18, optional: the drawing mode that the container pins, a map axis → entry since v24; see "Fields of v18" and "Fields of v24"); `direction` (v20, optional: the reading direction that the container pins, `ltr` or `rtl`; see "Fields of v20"); `density` (v19, optional: image pixels per component unit; see "Fields of v19"). `classes` (v23, optional: the container classes the container is in, a map `set id → class id` of the chosen sets; see "Fields of v23"). `variantGroup` (v26, optional: the group of containers that are variants of the same screen; see "Fields of v26"). `mirrorOf` (v36, optional, only on a mirror: the id of the original container; see "Fields of v36 (mirror containers)").
 
 **`markings[]`**: `id`; `containerId` (v12; formerly `imageId`; `null` in the canvas marking, v13); `parentId` (parent marking or `null`;
 computed by the app since v13, stored for a materialized marking since v27); `slot` (v27, optional: the slot of the parent that holds the marking; see "Fields of v27"); `pageId` (v21: the page of a canvas marking; `null` inside a container); `name` (`string` or `null`);
@@ -161,7 +161,8 @@ file on read.
 
 - Unique ids in each collection; unique `file` among the images that have a file; unique `file` of the specializations.
 - Decorative marking (v25): a marking is never both `decorative` and `floating` (`decorative-floating`), and no marking or container has a decorative one as parent (`parent-decorative`; for a container, `container-parent-not-canvas`).
-- Container (v12): `file` is `null` if, and only if, `background` is a color or, since v24, a token (`{ "$token": "brand-surface" }`) (`container-content`). A container with a file keeps `background: null` (`container-has-file`).
+- Container (v12): `file` is `null` if, and only if, `background` is a color or, since v24, a token (`{ "$token": "brand-surface" }`) (`container-content`). A container with a file keeps `background: null` (`container-has-file`). A mirror (v36) is the one exception: it stores `file: null` and `background: null`.
+- Mirror container (v36): `mirrorOf` names an existing container (`mirror-missing`) other than itself (`mirror-self`) that is not a mirror (`mirror-of-mirror`); the mirror has no `file` and no `background` (`mirror-content`), no `variantGroup` (`mirror-variant`), and the original's `width`, `height`, `density`, `direction`, `drawingMode` and `classes` (`mirror-settings`). See "Fields of v36 (mirror containers)".
 - Slot (v27): a `slot` is only on a materialized marking whose parent is a materialized marking (`slot-without-parent` otherwise: on an observation marking, on a loose one, or on one whose parent is an observation marking).
 - Every marking has a null `containerId` (canvas marking, v13) or one of an existing container; `parentId`, if any, is an existing marking.
 - `rect`: integers, width and height **≥ 1 px** (on opening, any marking is valid from 1 px; below that it is `rect-too-small`; gestures and MCP require 8 px on a regular marking, see "Fields of v18"); in the container marking, **entirely inside** the image (`0 ≤ x`,
@@ -208,30 +209,35 @@ shows the **exact list** of problems (rule, item type, id and name), with **Copy
 When all the problems have an unambiguous mechanical repair (`repairProject` in `src/model/repair.ts`), the
 dialog offers **Repair and open**:
 
-| Problem                                                                                                                                                                        | Repair                                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Pair with an `id` already used (in another annotation or in the same one)                                                                                                      | The first keeps the id; the others get a new id.                                            |
-| `rect` outside the image                                                                                                                                                       | Clipped to the image bounds; if no area is left, the marking is removed.                    |
-| Marking of a nonexistent image                                                                                                                                                 | Removed.                                                                                    |
-| `icon` on a specialization layer (v33)                                                                                                                                         | Cleared (`icon-cleared`).                                                                   |
-| Arrow with a nonexistent endpoint (or that is another arrow) or linked to itself (v13)                                                                                         | Removed, with its annotations (in the next round).                                          |
-| Annotation of a nonexistent marking or layer                                                                                                                                   | Removed, with the annotations it owns (`parentAnnotationId`).                               |
-| Nonexistent `parentId` or cycle in the marking hierarchy                                                                                                                       | The marking (in a cycle, each one in the cycle) becomes a root of its space.                |
-| Floating marking inside a container or with a parent (v13)                                                                                                                     | Goes to the canvas, with the `rect` converted, and is left without a parent.                |
-| Parent of a floating marking; container parent that is nonexistent, not on the canvas or that does not contain it (v13)                                                        | The `parentId` becomes `null`.                                                              |
-| Parent of a decorative marking, or a container whose parent is decorative (v25)                                                                                                | The `parentId` becomes `null`; the next geometry operation settles it.                      |
-| `slot` on an observation marking, on a loose one, or on one whose parent is an observation marking (v27)                                                                       | The `slot` is removed (the repair reports `slot-cleared`).                                  |
-| Marking that is both decorative and floating (v25)                                                                                                                             | `decorative` is turned off (the repair reports `decorative-cleared`).                       |
-| Overlapping images                                                                                                                                                             | The one with the higher index goes to the right of the earlier ones' box.                   |
-| Perspective with a root item that is nonexistent, not a root or repeated (v16)                                                                                                 | The item (the second, if repeated) leaves the perspective.                                  |
-| Perspective with a repeated `id` (v16)                                                                                                                                         | The first keeps the id; the others get a new id.                                            |
-| Perspective with a repeated name (v16)                                                                                                                                         | The first keeps the name; the others get " (2)", " (3)"…                                    |
-| Arrival of a root that is nonexistent, not a root or repeated (v16)                                                                                                            | Removed (the second, if repeated).                                                          |
-| Anchor with a target that is nonexistent, itself, in another space or in a cycle (v20)                                                                                         | The marking stays where it is, with `anchor: null` (in a cycle, each one in the cycle).     |
-| No page (also an absent `pages` key, read as `[]`), a container or canvas marking without a page or on one that does not exist, `pageId` on a marking inside a container (v21) | A page is created ("Page 1"); the item goes to the first page; the `pageId` becomes `null`. |
-| Parent on another page (v21)                                                                                                                                                   | The item becomes a root of its page.                                                        |
-| Arrow between markings of different pages (v21)                                                                                                                                | Removed, with its annotations (the only repair that deletes; it is listed).                 |
-| Repeated page name (v21)                                                                                                                                                       | The first keeps the name; the others get " (2)", " (3)"…                                    |
+| Problem                                                                                                                                                                        | Repair                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pair with an `id` already used (in another annotation or in the same one)                                                                                                      | The first keeps the id; the others get a new id.                                                                                                                |
+| `rect` outside the image                                                                                                                                                       | Clipped to the image bounds; if no area is left, the marking is removed.                                                                                        |
+| Marking of a nonexistent image                                                                                                                                                 | Removed.                                                                                                                                                        |
+| `icon` on a specialization layer (v33)                                                                                                                                         | Cleared (`icon-cleared`).                                                                                                                                       |
+| Mirror whose original does not exist (`mirror-missing`) or that mirrors itself (`mirror-self`) (v36)                                                                           | `mirrorOf` is removed; the container keeps its markings and its file, if it has one (`background: null`), or else gets a background (`#FFFFFF` if it had none). |
+| Mirror of a mirror (`mirror-of-mirror`, v36)                                                                                                                                   | Points to the container at the end of the chain; in a cycle, `mirrorOf` is removed, as above.                                                                   |
+| Mirror with a `file` or a `background` (`mirror-content`, v36)                                                                                                                 | Both become `null`; the file stays on disk.                                                                                                                     |
+| Mirror whose size or settings differ from the original's (`mirror-settings`, v36)                                                                                              | The original's are copied (an absent one is removed); a marking left outside the new size follows the `rect` repair above.                                      |
+| Mirror in a variant group (`mirror-variant`, v36)                                                                                                                              | The mirror leaves the group; a group left with one container is dropped too.                                                                                    |
+| Arrow with a nonexistent endpoint (or that is another arrow) or linked to itself (v13)                                                                                         | Removed, with its annotations (in the next round).                                                                                                              |
+| Annotation of a nonexistent marking or layer                                                                                                                                   | Removed, with the annotations it owns (`parentAnnotationId`).                                                                                                   |
+| Nonexistent `parentId` or cycle in the marking hierarchy                                                                                                                       | The marking (in a cycle, each one in the cycle) becomes a root of its space.                                                                                    |
+| Floating marking inside a container or with a parent (v13)                                                                                                                     | Goes to the canvas, with the `rect` converted, and is left without a parent.                                                                                    |
+| Parent of a floating marking; container parent that is nonexistent, not on the canvas or that does not contain it (v13)                                                        | The `parentId` becomes `null`.                                                                                                                                  |
+| Parent of a decorative marking, or a container whose parent is decorative (v25)                                                                                                | The `parentId` becomes `null`; the next geometry operation settles it.                                                                                          |
+| `slot` on an observation marking, on a loose one, or on one whose parent is an observation marking (v27)                                                                       | The `slot` is removed (the repair reports `slot-cleared`).                                                                                                      |
+| Marking that is both decorative and floating (v25)                                                                                                                             | `decorative` is turned off (the repair reports `decorative-cleared`).                                                                                           |
+| Overlapping images                                                                                                                                                             | The one with the higher index goes to the right of the earlier ones' box.                                                                                       |
+| Perspective with a root item that is nonexistent, not a root or repeated (v16)                                                                                                 | The item (the second, if repeated) leaves the perspective.                                                                                                      |
+| Perspective with a repeated `id` (v16)                                                                                                                                         | The first keeps the id; the others get a new id.                                                                                                                |
+| Perspective with a repeated name (v16)                                                                                                                                         | The first keeps the name; the others get " (2)", " (3)"…                                                                                                        |
+| Arrival of a root that is nonexistent, not a root or repeated (v16)                                                                                                            | Removed (the second, if repeated).                                                                                                                              |
+| Anchor with a target that is nonexistent, itself, in another space or in a cycle (v20)                                                                                         | The marking stays where it is, with `anchor: null` (in a cycle, each one in the cycle).                                                                         |
+| No page (also an absent `pages` key, read as `[]`), a container or canvas marking without a page or on one that does not exist, `pageId` on a marking inside a container (v21) | A page is created ("Page 1"); the item goes to the first page; the `pageId` becomes `null`.                                                                     |
+| Parent on another page (v21)                                                                                                                                                   | The item becomes a root of its page.                                                                                                                            |
+| Arrow between markings of different pages (v21)                                                                                                                                | Removed, with its annotations (the only repair that deletes; it is listed).                                                                                     |
+| Repeated page name (v21)                                                                                                                                                       | The first keeps the name; the others get " (2)", " (3)"…                                                                                                        |
 
 A repair may expose another (the removed marking leaves its annotations without a marking and its children without a parent):
 each round resolves what the previous one exposed. Any other problem (repeated id of an image, marking,
@@ -543,6 +549,8 @@ from a design tool) and proposes only what changed.
 
 In TypeScript code, `src/model/` offers `getLinkedAnnotations(project, annotationId)` and, for code, `codeLink`, `codeLocalPath`,
 `findByCode` and `codeBlueprint`.
+
+**Mirror containers** (v36): a container with `mirrorOf` has `file: null`, so a reader that does not know mirrors sees an empty container without a file with markings on it. Read its content in the original (`containers[].id == mirrorOf`): the original's `file` (or `background`) and markings, then the mirror's own markings on top. The mirrored content is not repeated in the mirror, so its annotations and code are read once, in the original.
 
 ## Fields of v9 (no code field)
 
@@ -1553,6 +1561,41 @@ v32 also adds an optional key at the root of `mapping.json`, **`tags`**: the tag
 
 Adds nothing: the keys are absent. The file only gets the number bumped on save (in folder mode the original goes first to `backups/`, as in any migration).
 
+## Fields of v36 (mirror containers)
+
+v36 adds one optional key to a **container**, written last (after `variantGroup`): **`mirrorOf`**, the id of the **original** container that this one, the **mirror**, repeats. Only a mirror has the key; `null` and `""` read as absent and are never written.
+
+```json
+{
+  "id": "I2",
+  "name": null,
+  "file": null,
+  "width": 412,
+  "height": 915,
+  "placement": { "x": 512, "y": 0, "scale": 1 },
+  "parentId": null,
+  "pageId": "P1",
+  "markingColor": null,
+  "locked": false,
+  "source": null,
+  "background": null,
+  "mirrorOf": "I1"
+}
+```
+
+- **Content.** A mirror stores `file: null` and `background: null`: its image or background is the original's.
+- **Copied from the original**: `width`, `height`, `density`, `direction`, `drawingMode` and `classes`, each absent when the original's is, so a reader of a single container keeps working.
+- **Its own**: `id`, `name`, `placement`, `pageId`, `parentId`, `markingColor`, `locked` and `source`. It may be on another page than the original.
+- **Markings.** A mirror holds only its own markings, over the mirrored content (a dialog, a snackbar, a scrim); the original's markings are never copied into it.
+- **No chain and no variant.** The original is not a mirror, and a mirror is in no variant group.
+- **Invariants** (all repaired, see "Inconsistent files"): `mirror-missing`, `mirror-self`, `mirror-of-mirror`, `mirror-content`, `mirror-settings` and `mirror-variant`. `mirror-content` and `mirror-variant` are reported when the original exists, and `mirror-settings` when it is also not a mirror.
+
+**Why the version changes.** An older app strips an unknown key on save, so it would delete `mirrorOf` and leave an empty container; with v36 it opens the project read-only instead.
+
+### Migration v35 → v36
+
+Only the number changes; the new key is absent.
+
 ## Migration
 
 v1 files are migrated on opening: every image gets `name: null` and every annotation gets
@@ -1563,7 +1606,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). v31 files only get the number bumped; the new keys are absent (see "Fields of v32"). v32 files only get the number bumped; the new key is absent (see "Fields of v33"). v33 files only get the number bumped; the new keys are absent (see "Fields of v34"). v34 files only get the number bumped; the new key is absent (see "Fields of v35"). On save, the
-file becomes v35 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). v29 files only get the number bumped; the new keys are absent (see "Fields of v30"). v30 files only get the number bumped; the new keys are absent (see "Fields of v31"). v31 files only get the number bumped; the new keys are absent (see "Fields of v32"). v32 files only get the number bumped; the new key is absent (see "Fields of v33"). v33 files only get the number bumped; the new keys are absent (see "Fields of v34"). v34 files only get the number bumped; the new key is absent (see "Fields of v35"). v35 files only get the number bumped; the new key is absent (see "Fields of v36 (mirror containers)"). On save, the
+file becomes v36 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
-Files of a newer version open read-only (an older app opens a v32 project read-only).
+Files of a newer version open read-only (an older app opens a v36 project read-only).

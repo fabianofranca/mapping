@@ -1,5 +1,6 @@
 import {
   createDrawingCache,
+  mirrorSource,
   type ArrowPaletteEntry,
   type DrawingModeMap,
   type ComponentCatalog,
@@ -258,6 +259,26 @@ async function loadPhotos(
 }
 
 /**
+ * A mirror shows the original's drawings under its own (decision 11), with the same view, mode and direction and
+ * no arrows: those stay at the original. `null` when the container is not a mirror.
+ */
+function paintOriginal(
+  raster: Raster,
+  source: DrawingSource,
+  containerId: string,
+  view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
+  { drawingMode, direction, signal }: PaintOptions,
+): Promise<PaintedContainer> | null {
+  const original = mirrorSource(source.project, containerId);
+  if (original === null) return null;
+  return paintContainerDrawingsWithImages(raster, source, original.id, view, {
+    ...(drawingMode === undefined ? {} : { drawingMode }),
+    ...(direction === undefined ? {} : { direction }),
+    signal,
+  });
+}
+
+/**
  * `paintContainerDrawings` with the package images: the ones the drawings cite are decoded
  * (`source.images`: cached by file stamp, within the limits of decision 12) before painting.
  */
@@ -268,6 +289,7 @@ export async function paintContainerDrawingsWithImages(
   view: Omit<SceneView, 'fonts' | 'images' | 'photos'>,
   options: PaintOptions = {},
 ): Promise<PaintedContainer> {
+  const under = await paintOriginal(raster, source, containerId, view, options);
   const selected = selectDrawings(source, containerId, options);
   await checkpoint(options.signal);
   const images = await loadImages(source, selected.drawings);
@@ -283,5 +305,9 @@ export async function paintContainerDrawingsWithImages(
     },
     options,
   );
-  return { count: selected.count, arrows, notes: images?.notes ?? [] };
+  return {
+    count: selected.count + (under?.count ?? 0),
+    arrows,
+    notes: [...(under?.notes ?? []), ...(images?.notes ?? [])],
+  };
 }

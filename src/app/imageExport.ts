@@ -15,6 +15,7 @@ import {
   containerExportTarget,
   exportImageName,
   imageExportTarget,
+  mirrorSource,
   projectIndex,
   shortCode,
   type ImageExportRefusal,
@@ -81,6 +82,13 @@ interface ExportPlan {
   readonly name: string;
 }
 
+/** A mirror with no name of its own has no file either: its export name comes from its original. */
+function namedFor(project: Project, container: ProjectContainer): ProjectContainer {
+  return container.name === null
+    ? (mirrorSource(project, container.id) ?? container)
+    : container;
+}
+
 function planExport(
   project: Project,
   target: ImageExportTarget,
@@ -95,7 +103,11 @@ function planExport(
     space.kind === 'canvas'
       ? project.pages.find((p) => p.id === space.pageId)
       : undefined;
-  const named = container ?? (page ? { name: page.name, file: null } : null);
+  const named = container
+    ? namedFor(project, container)
+    : page
+      ? { name: page.name, file: null }
+      : null;
   if (!named) return null;
   return {
     target,
@@ -175,6 +187,7 @@ async function backgroundOf(
   container: ProjectContainer | null,
 ): Promise<DrawnBackground> {
   if (container === null) return null;
+  // A mirror has neither file nor background: it shows its original's (stage #5513).
   if (container.file !== null) {
     return { kind: 'file', data: await readContainerFile(editor, container.file) };
   }
@@ -217,6 +230,7 @@ async function renderPng(
   onLeftOut: () => void,
 ): Promise<Blob> {
   const { container, target } = plan;
+  const original = container && mirrorSource(project, container.id);
   const drawings = pageDrawings(project, plan, editor.derived.viewDrawingsOf(project));
   if (!needsDrawing(project, plan, drawings)) {
     const file = container?.file;
@@ -228,10 +242,11 @@ async function renderPng(
     background: await backgroundOf(
       editor,
       withViewDrawingMode(project, editor.ui.viewDrawingMode.value),
-      container,
+      original ?? container,
     ),
     drawings,
     spaceId: container?.id ?? null,
+    ...(original ? { mirrorOf: original.id } : {}),
     floating: new Set(project.markings.filter((m) => m.floating).map((m) => m.id)),
     remoteImage: (url) => remote.resolve(url),
     subscribeRemote: (listener) => remote.subscribe(listener),

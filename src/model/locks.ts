@@ -1,5 +1,6 @@
 import { fail } from './errors';
 import { ancestorsOf } from './hierarchy';
+import { mirrorsOf } from './mirrorIndex';
 import { projectIndex } from './projectIndex';
 import { findById, updateById } from './project';
 import type { Marking, Placement, Project } from './types';
@@ -118,7 +119,7 @@ export function canDeleteImage(p: Project, containerId: string): boolean {
 /**
  * Replacing the file rescales the markings when the dimensions change: it blocks if the
  * image or any of its markings is locked (the swap would touch the geometry of reviewed
- * markings). Repointing a file of the same size does not change the geometry and stays free.
+ * markings), or a mirror of it (which takes the new size) or a marking of a mirror. Repointing a file of the same size does not change the geometry and stays free.
  * With `placement` (what `replaceContainer` will write), an image that changes place or scale
  * must also be movable on the canvas (`canEditImagePlacement`: locked image or under a locked
  * marking).
@@ -138,8 +139,16 @@ export function canReplaceImage(
     next.placement !== undefined && !samePlacement(image.placement, next.placement);
   if (moves && !canEditImagePlacement(p, containerId)) return false;
   if (image.width === next.width && image.height === next.height) return true;
+  const resized = new Set([containerId]);
+  for (const mirror of mirrorsOf(p, containerId)) {
+    if (mirror.locked) return false;
+    resized.add(mirror.id);
+  }
   return (
-    !image.locked && !p.markings.some((m) => m.containerId === containerId && m.locked)
+    !image.locked &&
+    !p.markings.some(
+      (m) => m.locked && m.containerId !== null && resized.has(m.containerId),
+    )
   );
 }
 

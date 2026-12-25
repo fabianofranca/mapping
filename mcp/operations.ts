@@ -366,6 +366,14 @@ const variantOfText =
 
 /** Fields of `update_container` (and of the old `update_image`). */
 const updateContainerFields = {
+  // Declared so that it is refused instead of silently dropped.
+  mirrorOf: shared(
+    z
+      .string()
+      .optional()
+      .describe('Not accepted here (`invalid-arguments`): only `add_container` sets it.'),
+    'UpdateContainerMirrorOf',
+  ),
   variantOf: shared(
     containerItem
       .nullable()
@@ -896,6 +904,11 @@ export const operationSchema = z.discriminatedUnion('op', [
     density: densityField,
     classes: classesField,
     variantOf: containerItem.optional().describe(variantOfText),
+    mirrorOf: containerItem
+      .optional()
+      .describe(
+        'Makes the new container a MIRROR of this one (reference, id or alias `$name`; a mirror resolves to its original): a second view with its own markings, taking the image, size and settings from the original. Takes `name`, `source`, `page`, `beside` or `center` (default: right of the original); any other content or setting is `invalid-arguments`. Deleting the original deletes its mirrors.',
+      ),
     name: addContainerName,
     width: addContainerWidth.optional(),
     height: addContainerHeight.optional(),

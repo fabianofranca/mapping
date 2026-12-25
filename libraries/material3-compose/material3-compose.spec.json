@@ -3,7 +3,7 @@
   "formatVersion": 49,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
-  "version": 29,
+  "version": 30,
   "description": "Material Design 3 (baseline, light and dark theme) for Jetpack Compose, with each type's composable in `code`. The symbols and parameters come from the androidx code at compose.material3 version 1.4.0 (commit 5113b82a4ed6416d6344efa50e41db8cb65928ff). Conventions: the slots (lambdas) of each composable are described in `notes`; size comes from width, height and weight; icons come from the library's own set, the full Material Icons Filled set that the `icon` fields choose from (the ones androidx puts in Icons.AutoMirrored flip in rtl); the reading direction and the anchor draw the tooltip (with its arrow), the badge and the menu anchored; the remote image uses the app's image loader; the Scaffold places each child in the right slot by its type.",
   "platforms": [
     {
@@ -35266,7 +35266,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the drawing has no scrim, and `ModalWideNavigationRail` draws only the sheet; mark the scrim as a separate marking.",
+              "message": "compose: `ModalWideNavigationRail` draws only the sheet; mark its scrim as a `scrim` marking under it, over a mirror of the screen.",
               "ref": "#5513"
             }
           ],
@@ -36054,7 +36054,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the drawing is only the sheet, without the scrim of `ModalNavigationDrawer`; mark the scrim as a separate marking.",
+              "message": "compose: the drawing is only the sheet; mark the scrim of `ModalNavigationDrawer` as a `scrim` marking under it, over a mirror of the screen.",
               "ref": "#5513"
             }
           ],
@@ -37536,6 +37536,141 @@
               "kind": "diverges",
               "message": "compose: the drawing is a frame of a 56 drag, not a settled state; removal on dismiss (`onDismiss`) and the background following progress belong to the app",
               "ref": "#869"
+            }
+          ]
+        },
+        {
+          "id": "scrim",
+          "name": "Scrim",
+          "description": "Film at 32% of the scrim color that dims the screen behind a modal (dialog, sheet, drawer).",
+          "usage": {
+            "when": "The dimmed layer of a modal state: over a mirror of the base screen, under the dialog, sheet or drawer.",
+            "whenNot": "A colored background of a block: surface or box. A screen with no modal open: no scrim.",
+            "aliases": ["overlay", "backdrop", "dim", "veil"],
+            "related": [
+              "alert-dialog",
+              "bottom-sheet",
+              "navigation-drawer",
+              "navigation-rail"
+            ]
+          },
+          "component": "components/scrim.json",
+          "doc": "docs/scrim.md",
+          "fields": [
+            {
+              "key": "color",
+              "label": "color",
+              "type": "enum",
+              "options": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "error",
+                "onError",
+                "errorContainer",
+                "onErrorContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "surfaceTint",
+                "inverseSurface",
+                "inverseOnSurface",
+                "inversePrimary",
+                "outline",
+                "outlineVariant",
+                "scrim",
+                "surfaceBright",
+                "surfaceDim",
+                "surfaceContainerLowest",
+                "surfaceContainerLow",
+                "surfaceContainer",
+                "surfaceContainerHigh",
+                "surfaceContainerHighest",
+                "custom"
+              ],
+              "description": "Color of the film. Empty = `MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)` (`BottomSheetDefaults.ScrimColor`, `DrawerDefaults.scrimColor`). A theme color role is painted as it is; `custom` uses `colorCustom`."
+            },
+            {
+              "key": "colorCustom",
+              "label": "colorCustom",
+              "type": "color",
+              "visibleWhen": {
+                "color": "custom"
+              },
+              "description": "Free color used when `color` is `custom`; written as `Color(0xFFRRGGBB)`."
+            }
+          ],
+          "code": {
+            "compose": {
+              "symbol": "androidx.compose.foundation.layout.Box",
+              "path": "compose/foundation/foundation-layout/src/commonMain/kotlin/androidx/compose/foundation/layout/Box.kt",
+              "params": {
+                "color": "color",
+                "colorCustom": "color"
+              },
+              "notes": "The scrim is usually not a composable of its own: the modal draws it. Pass the color to the `scrimColor` of `ModalBottomSheet` or `ModalNavigationDrawer`, or to the `modalScrimColor` of the `colors` of `ModalWideNavigationRail`; a `Dialog` window dims what is behind it by itself (the window dim, not a Compose parameter). For a standalone one, write `Box(Modifier.fillMaxSize().background(<color>))`. With the `color` field empty, `<color>` is `MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)`; a filled field replaces it, as it is (no alpha added).",
+              "values": {
+                "color": {
+                  "primary": "MaterialTheme.colorScheme.primary",
+                  "onPrimary": "MaterialTheme.colorScheme.onPrimary",
+                  "primaryContainer": "MaterialTheme.colorScheme.primaryContainer",
+                  "onPrimaryContainer": "MaterialTheme.colorScheme.onPrimaryContainer",
+                  "secondary": "MaterialTheme.colorScheme.secondary",
+                  "onSecondary": "MaterialTheme.colorScheme.onSecondary",
+                  "secondaryContainer": "MaterialTheme.colorScheme.secondaryContainer",
+                  "onSecondaryContainer": "MaterialTheme.colorScheme.onSecondaryContainer",
+                  "tertiary": "MaterialTheme.colorScheme.tertiary",
+                  "onTertiary": "MaterialTheme.colorScheme.onTertiary",
+                  "tertiaryContainer": "MaterialTheme.colorScheme.tertiaryContainer",
+                  "onTertiaryContainer": "MaterialTheme.colorScheme.onTertiaryContainer",
+                  "error": "MaterialTheme.colorScheme.error",
+                  "onError": "MaterialTheme.colorScheme.onError",
+                  "errorContainer": "MaterialTheme.colorScheme.errorContainer",
+                  "onErrorContainer": "MaterialTheme.colorScheme.onErrorContainer",
+                  "background": "MaterialTheme.colorScheme.background",
+                  "onBackground": "MaterialTheme.colorScheme.onBackground",
+                  "surface": "MaterialTheme.colorScheme.surface",
+                  "onSurface": "MaterialTheme.colorScheme.onSurface",
+                  "surfaceVariant": "MaterialTheme.colorScheme.surfaceVariant",
+                  "onSurfaceVariant": "MaterialTheme.colorScheme.onSurfaceVariant",
+                  "surfaceTint": "MaterialTheme.colorScheme.surfaceTint",
+                  "inverseSurface": "MaterialTheme.colorScheme.inverseSurface",
+                  "inverseOnSurface": "MaterialTheme.colorScheme.inverseOnSurface",
+                  "inversePrimary": "MaterialTheme.colorScheme.inversePrimary",
+                  "outline": "MaterialTheme.colorScheme.outline",
+                  "outlineVariant": "MaterialTheme.colorScheme.outlineVariant",
+                  "scrim": "MaterialTheme.colorScheme.scrim",
+                  "surfaceBright": "MaterialTheme.colorScheme.surfaceBright",
+                  "surfaceDim": "MaterialTheme.colorScheme.surfaceDim",
+                  "surfaceContainerLowest": "MaterialTheme.colorScheme.surfaceContainerLowest",
+                  "surfaceContainerLow": "MaterialTheme.colorScheme.surfaceContainerLow",
+                  "surfaceContainer": "MaterialTheme.colorScheme.surfaceContainer",
+                  "surfaceContainerHigh": "MaterialTheme.colorScheme.surfaceContainerHigh",
+                  "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest",
+                  "custom": null
+                }
+              },
+              "formats": {
+                "colorCustom": "Color(0xFF{hex})"
+              }
+            }
+          },
+          "examples": [
+            {
+              "name": "Behind a modal",
+              "values": {}
             }
           ]
         }
@@ -43772,7 +43907,7 @@
     },
     {
       "from": 23,
-      "to": 29,
+      "to": 30,
       "steps": [
         {
           "op": "fields-to-children",
@@ -45352,7 +45487,7 @@
     },
     {
       "from": 24,
-      "to": 29,
+      "to": 30,
       "steps": [
         {
           "op": "fields-to-children",
@@ -46932,7 +47067,7 @@
     },
     {
       "from": 25,
-      "to": 29,
+      "to": 30,
       "steps": [
         {
           "op": "fields-to-children",
@@ -48512,7 +48647,7 @@
     },
     {
       "from": 26,
-      "to": 29,
+      "to": 30,
       "steps": [
         {
           "op": "fields-to-children",

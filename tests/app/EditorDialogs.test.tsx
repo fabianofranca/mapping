@@ -12,6 +12,8 @@ import { locale } from '../../src/store/settings';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { createHarness, type Harness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
+import { createMarking, createMirror, type Project } from '../../src/model';
+import { pagesProject } from '../store/pageHarness';
 
 // Delete confirmation: when there are locked items inside, it says how many will be
 // deleted along (the lock protects the item, it does not prevent deleting the parent).
@@ -290,5 +292,64 @@ describe('Settings › Shared folder (stage #4378, SF4, decisions 31 and 32)', (
   it('opened without a section does not move the focus to it', () => {
     open(createHarness(sampleProject()), { kind: 'settings' });
     expect(document.activeElement).not.toBe(sharedSection()?.querySelector('h3'));
+  });
+});
+
+describe('mirrors in the delete dialogs (stage #5513, MI6)', () => {
+  /** I1 with the mirrors R (same page) and S (page PG2), each with one marking of its own. */
+  function mirrored(): Project {
+    let p = createMirror(pagesProject(), 'I1', { id: 'R' });
+    p = createMirror(p, 'I1', { id: 'S', pageId: 'PG2' });
+    for (const containerId of ['R', 'S']) {
+      p = createMarking(p, {
+        id: `D${containerId}`,
+        containerId,
+        rect: { x: 10, y: 10, width: 50, height: 50 },
+      });
+    }
+    return p;
+  }
+
+  it('deleting an original names its mirrors and their markings', () => {
+    const harness = createHarness(mirrored());
+    const { dialog } = open(harness, {
+      kind: 'deleteImage',
+      image: harness.project().containers[0]!,
+    });
+    expect(
+      dialog.getByText(t('mirror.deleteAlso', { mirrors: 2, markings: 2 })),
+    ).toBeTruthy();
+  });
+
+  it('deleting a selection with an original does too', () => {
+    const harness = createHarness(mirrored());
+    const { dialog } = open(harness, {
+      kind: 'deleteItems',
+      items: [
+        { kind: 'image', id: 'I1' },
+        { kind: 'image', id: 'I2' },
+      ],
+    });
+    expect(
+      dialog.getByText(t('mirror.deleteAlso', { mirrors: 2, markings: 2 })),
+    ).toBeTruthy();
+  });
+
+  it('deleting a page counts the mirrors on other pages', () => {
+    const harness = createHarness(mirrored());
+    const { dialog } = open(harness, { kind: 'deletePage', id: 'PG1' });
+    expect(
+      dialog.getByText(t('mirror.deletePageAlso', { mirrors: 1, markings: 1 })),
+    ).toBeTruthy();
+    // It is said of discarding only: moving the content keeps the mirrors.
+    expect(t('mirror.deletePageAlso', { mirrors: 1, markings: 1 })).toContain(
+      t('page.delete.discard').replace(/^./, (c) => c.toLowerCase()),
+    );
+  });
+
+  it('a page without mirrored originals says nothing about mirrors', () => {
+    const harness = createHarness(mirrored());
+    const { dialog } = open(harness, { kind: 'deletePage', id: 'PG2' });
+    expect(dialog.queryByText(/mirror/i)).toBeNull();
   });
 });

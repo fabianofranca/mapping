@@ -349,6 +349,7 @@ export const ptBR: Dictionary = {
   'incomplete.col.reasons': 'Motivos',
 
   'canvas.imageMissing': 'Imagem ausente',
+  'canvas.mirrorTitle': 'Espelho de {name}',
   'canvas.imageError': 'Não foi possível exibir',
 
   'export.title': 'Exportar projeto',
@@ -489,6 +490,12 @@ export const ptBR: Dictionary = {
   'invariant.duplicate-id': 'id repetido',
   'invariant.duplicate-file': 'arquivo repetido',
   'invariant.container-content': 'cor de fundo e arquivo juntos (ou nenhum dos dois)',
+  'invariant.mirror-missing': 'o original do espelho não existe',
+  'invariant.mirror-self': 'espelho de si mesmo',
+  'invariant.mirror-of-mirror': 'espelho de outro espelho',
+  'invariant.mirror-content': 'espelho com arquivo ou fundo próprio',
+  'invariant.mirror-settings': 'tamanho ou ajustes diferentes do original',
+  'invariant.mirror-variant': 'espelho em um grupo de variantes',
   'invariant.container-density': 'densidade fora de 0,5 a 8',
   'invariant.images-overlap': 'sobrepõe outra imagem',
   'invariant.missing-image': 'imagem inexistente',
@@ -1378,6 +1385,16 @@ export const ptBR: Dictionary = {
   'marking.widthShort': 'L',
   'marking.heightShort': 'A',
   'marking.rectSummary': 'X {x} · Y {y} · {width} × {height} px',
+  'mirror.create': 'Criar espelho',
+  'mirror.section': 'Espelho',
+  'mirror.of': 'Espelho de: {name}',
+  'mirror.goToOriginal': 'Ir para o original',
+  'mirror.list': 'Espelhos',
+  'mirror.followsOriginal': 'Segue o original',
+  'mirror.deleteAlso':
+    '{mirrors} espelho(s) e {markings} marcação(ões) sobre eles também saem.',
+  'mirror.deletePageAlso':
+    'Ao apagar a página e tudo nela, {mirrors} espelho(s) em outras páginas também são excluídos, com {markings} marcação(ões) sobre eles.',
   'image.section': 'Imagem',
   'image.file': 'Arquivo',
   'image.size': 'Tamanho',
@@ -1634,6 +1651,9 @@ export const ptBR: Dictionary = {
   'density.error': 'Use um número de 0,5 a 8.',
   'container.error.color': 'Use uma cor no formato #RRGGBB.',
   'container.error.generic': 'Não foi possível alterar o container.',
+  'container.error.mirror-follows-original':
+    'O espelho segue o original. Mude o original.',
+  'container.error.mirror-variant': 'Um espelho não pode ser variante.',
   'container.error.locked': 'O container está trancado.',
   'container.error.rect-out-of-image': 'Alguma marcação deixaria de caber no container.',
   'marking.order': 'Ordem',

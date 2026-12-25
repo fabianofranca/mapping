@@ -9,7 +9,7 @@ import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { selectItems } from '../../src/store/ui';
 import { clearReportedErrors, reportedErrors, reportError } from '../../src/utils/report';
-import { addBackgroundContainer } from '../../src/model';
+import { addBackgroundContainer, createMirror } from '../../src/model';
 import { VIEW_DRAWING_START } from '../../src/store/viewDrawingMode';
 import { createHarness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
@@ -80,6 +80,32 @@ describe('exportMarkingIds', () => {
     const { harness } = setup();
     selectItems(harness.ui, [{ kind: 'marking', id: 'M1' }]);
     expect(exportMarkingIds(harness.context, 'M3')).toEqual(['M3']);
+  });
+});
+
+describe('exportContainerImage: mirrors (stage #5513)', () => {
+  it("composes a mirror from its original's file", async () => {
+    const harness = createHarness(createMirror(sampleProject(), 'I1', { id: 'MR' }));
+    const readImage = vi
+      .spyOn(harness.context.session, 'readImage')
+      .mockResolvedValue(source);
+    await exportContainerImage(harness.context, 'MR');
+    expect(readImage).toHaveBeenCalledWith('images/lateral.jpg');
+    expect(crop.cropToPng).not.toHaveBeenCalled();
+    expect(drawn.renderDrawnExport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spaceId: 'MR',
+        mirrorOf: 'I1',
+        background: { kind: 'file', data: source },
+      }),
+    );
+  });
+
+  it("names an unnamed mirror's file after its original", async () => {
+    const harness = createHarness(createMirror(sampleProject(), 'I1', { id: 'MR' }));
+    vi.spyOn(harness.context.session, 'readImage').mockResolvedValue(source);
+    await exportContainerImage(harness.context, 'MR');
+    expect(share.saveBlobWithPicker.mock.calls[0]?.[0]).toBe('lateral.png');
   });
 });
 

@@ -43,6 +43,7 @@ import {
   pickSelected,
   wantedKeys,
 } from './select';
+import { containerOfMarking, mirrorOfField } from './mirrorViews';
 
 // JSON views of the specializations' instantiation code (stage 3b.4; stage 9; stage
 // Instantiation code): the `code` of each type's platforms (`symbol`, what you call, and
@@ -518,6 +519,7 @@ function platformLayoutOf(
 
 /** The top-level keys of the answer of `get_code_hints`: what `select` may name (stage #5441, decision 31). */
 export const CODE_HINTS_KEYS: readonly string[] = [
+  'mirrorOf',
   'marking',
   'platform',
   'repos',
@@ -610,6 +612,7 @@ export async function codeHintsView(
   }
   const rootAnchor = hintAnchor(refs, markingId);
   const answer = {
+    ...mirrorOfField(refs, containerOfMarking(refs, markingId)),
     marking: refs.ref('m', markingId),
     platform: {
       id: blueprint.platform.id,
@@ -619,10 +622,7 @@ export async function codeHintsView(
     repos:
       !wanted('repos') || blueprint.repo === null ? {} : { [platformId]: blueprint.repo },
     // The requested marking's effective reading direction: the platform applies it in the wrapper.
-    direction: effectiveDirection(
-      refs.project,
-      projectIndex(refs.project).markings.get(markingId)?.containerId ?? null,
-    ),
+    direction: effectiveDirection(refs.project, containerOfMarking(refs, markingId)),
     ...(rootAnchor === null ? {} : { anchor: rootAnchor }),
     types,
     codes,

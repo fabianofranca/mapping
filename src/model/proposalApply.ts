@@ -1,3 +1,5 @@
+import { followOriginals, hasMirrors } from './mirrorIndex';
+import { isMirror } from './mirrorInvariants';
 import {
   invalidChildLayoutKey,
   type ChildLayoutKey,
@@ -6,7 +8,7 @@ import {
 import type { PeopleLookup } from './mentions';
 import { COLUMNS_FIELD_PREFIX, columnsWithField } from './proposalColumns';
 import { componentMinSize, type ComponentCatalog } from './componentCatalog';
-import { isSameAspect, scaleRect } from './containers';
+import { isSameAspect, rescaledMirrorSpace, scaleRect } from './containers';
 import { pruneLoneVariantGroups, variantGroupsOf } from './containerVariants';
 import { withoutDensity } from './density';
 import { snapPlacement } from './geometry';
@@ -59,6 +61,7 @@ import type { Spec, SpecAnnotationType } from './spec';
 import { expandTokenCompletion } from './specCompletion';
 import { expandTokenSuggestions } from './specSuggestions';
 import { fieldOf, findTypeInSpec } from './specLookup';
+import { updateById } from './project';
 import { projectIndex } from './projectIndex';
 import { renamedInChange, type RenamedName } from './renamedNames';
 import type {
@@ -366,13 +369,82 @@ function flagResized(
   before: Marking,
   after: Marking,
 ): Marking {
-  const id = before.containerId;
-  const old = id === null ? undefined : projectIndex(p).containers.get(id);
-  const now = id === null ? undefined : (containers.get(id) as ProjectContainer);
-  if (!old || !now || old.file === now.file || after.needsReview) return after;
+  const swap = fileSwap(p, containers, before.containerId);
+  if (swap === null || after.needsReview) return after;
+  const { old, now } = swap;
   const plain =
     isSameAspect(old, now) && sameRect(scaleRect(before.rect, old, now), after.rect);
   return plain ? after : { ...after, needsReview: true };
+}
+
+/**
+ * The file swap behind the space `id`: of the container, or of its original for a mirror (which has no file of
+ * its own and takes the original's size). `null` when the file is the same.
+ */
+function fileSwap(
+  p: Project,
+  containers: ReadonlyMap<string, Entity>,
+  id: string | null,
+): { readonly old: ProjectContainer; readonly now: ProjectContainer } | null {
+  if (id === null) return null;
+  const index = projectIndex(p).containers;
+  const sourceId = index.get(id)?.mirrorOf ?? id;
+  const old = index.get(sourceId);
+  const now = containers.get(sourceId) as ProjectContainer | undefined;
+  return old && now && old.file !== now.file ? { old, now } : null;
+}
+
+/**
+ * The mirrors resized by the follow, because their original's file was swapped and the proposal has no `size`
+ * change for a mirror: their markings the proposal left as they were are converted to the new pixels (with the
+ * waypoints between them, in `perspectives` too), and the mirror keeps its displayed width, or the placement
+ * the proposal gave it.
+ */
+function followSwappedFiles(
+  p: Project,
+  draft: Project,
+  { catalog, people }: PatchOptions,
+): Project {
+  if (!hasMirrors(draft)) return draft;
+  const before = projectIndex(p);
+  const { containers, markingsBySpace } = projectIndex(draft);
+  const minSizeOf =
+    catalog && ((id: string) => componentMinSize(draft, catalog, id, undefined, people));
+  let next = draft;
+  for (const c of draft.containers) {
+    const swap = isMirror(c) ? fileSwap(p, containers, c.id) : null;
+    if (swap === null || !before.containers.has(c.id) || sameSize(c, swap.now)) continue;
+    const unchanged = (markingsBySpace.get(c.id) ?? []).filter((m) => {
+      const old = before.markings.get(m.id);
+      return old !== undefined && sameRect(old.rect, m.rect);
+    });
+    const ids = new Set(unchanged.map((m) => m.id));
+    const resized = rescaledMirrorSpace(next, c.id, swap.now, ids, minSizeOf);
+    next = keepProposedPlacement(resized, before.containers.get(c.id)!, c);
+  }
+  return next;
+}
+
+/** A placement the proposal changed already counts the new size: it is not scaled a second time. */
+function keepProposedPlacement(
+  resized: Project,
+  old: ProjectContainer,
+  proposed: ProjectContainer,
+): Project {
+  const { x, y, scale } = proposed.placement;
+  const was = old.placement;
+  if (x === was.x && y === was.y && scale === was.scale) return resized;
+  return {
+    ...resized,
+    containers: updateById(resized.containers, proposed.id, (c) => ({
+      ...c,
+      placement: proposed.placement,
+    })),
+  };
+}
+
+function sameSize(a: ProjectContainer, b: ProjectContainer): boolean {
+  return a.width === b.width && a.height === b.height;
 }
 
 function sameRect(a: Rect, b: Rect): boolean {
@@ -895,13 +967,26 @@ export function patchProject(
     [...maps.marking.values()] as Marking[],
     anchorsOfChanges(ordered, new Set(p.markings.map((m) => m.id))),
   );
-  let containers = [...maps.image.values()] as ProjectContainer[];
   let arrows = [...maps.arrow.values()] as Arrow[];
   const annotations = [...maps.annotation.values()] as Annotation[];
   const specializations = [...maps.specialization.values()] as ProjectSpecialization[];
   // The nature of a marking is read from the annotations and specializations of the result, which the
   // proposal may create: the settle keeps the stored parent of what is materialized there.
   const draft = { ...p, annotations, specializations };
+  // A mirror follows its original as the proposal leaves it (v36): there are no extra changes for it.
+  const swapped = followSwappedFiles(
+    p,
+    {
+      ...draft,
+      containers: [...maps.image.values()] as ProjectContainer[],
+      markings,
+      arrows,
+    },
+    options,
+  );
+  let { containers } = followOriginals(swapped);
+  markings = [...swapped.markings];
+  arrows = [...swapped.arrows];
   // An annotation that gives or takes a component type changes the nature, and with it who decides the parent.
   const natureMoved = natureChanges(p, draft).size > 0;
   if (
@@ -962,6 +1047,8 @@ export function patchProject(
       markings,
       arrows,
       annotations,
+      // The waypoints of a mirror the follow resized are in its new pixels.
+      perspectives: swapped.perspectives,
     },
     changes,
     maps,

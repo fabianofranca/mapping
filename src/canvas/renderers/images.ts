@@ -9,13 +9,17 @@ import {
   imageCanvasRect,
   isBackgroundContainer,
   type Placement,
+  type Project,
+  projectIndex,
   type ProjectContainer,
   type Rect,
 } from '../../model';
+import type { Mirrors } from '../components/mirrorDrawing';
 import type { DisplayImage } from '../../store/displayImages';
 import type { CanvasFilterFrame, Frame } from '../frame';
 import type { CanvasTokens } from '../theme';
 import { HALO_WIDTH, fontStyle, sameInputs } from './metrics';
+import { createMirrorMark, mirrorMarkOffset, updateMirrorMark } from './mirrorMark';
 
 /**
  * The bitmap node. `isClosed` only acts when a node receives a bitmap; the display closes a bitmap on a
@@ -34,6 +38,11 @@ class GuardedImage extends KonvaImage {
 const IMAGE_TITLE_GAP = 4;
 const IMAGE_TITLE_MIN_WIDTH = 48;
 
+/** The file whose bitmap the container shows: its own, or a mirror's original's. */
+export function shownFileOf(image: ProjectContainer, frame: ImageFrame): string | null {
+  return sourceOf(image, frame).file;
+}
+
 export interface ImageNode {
   readonly group: Konva.Group;
   readonly bitmap: KonvaImage;
@@ -41,6 +50,8 @@ export interface ImageNode {
   readonly label: KonvaText;
   /** Image name, as a label above it. */
   readonly title: KonvaText;
+  /** The `mirror` icon before the title; only a named mirror gets it. */
+  mark?: Konva.Group;
   /** Inputs of the last `updateNode`: equal, the node is already right. */
   drawn: readonly unknown[] | null;
 }
@@ -55,7 +66,15 @@ export type ImageFrame = Pick<
   | 'viewport'
   | 'filter'
   | 'locale'
->;
+> & {
+  /** Mirror containers (mirror id → original id): each shows its original's image or background. */
+  readonly mirrors?: Mirrors;
+  /**
+   * The project the originals are read from (it holds those off the open page too), as the person
+   * sees it; absent: the frame's own project.
+   */
+  readonly originals?: Project | null;
+};
 
 /** Image nodes, reused between frames (one group per image). */
 export class ImageRenderer {
@@ -211,17 +230,21 @@ function refreshNode(
   frame: ImageFrame,
 ): boolean {
   const zoom = frame.viewport.scale;
-  const state = image.file === null ? undefined : frame.bitmaps.get(image.file);
+  const source = sourceOf(image, frame);
+  const state = source.file === null ? undefined : frame.bitmaps.get(source.file);
   // The resolved background is an input: a token follows the drawing mode and the specializations, which
   // change without the container object changing.
   // It reads the person's view of the mode (`viewProject`), not the project the geometry comes from.
-  const painted = frame.viewProject ?? frame.project;
+  // A mirrored original may be off the open page: its background comes from `originals`.
+  const painted =
+    (source === image ? null : frame.originals) ?? frame.viewProject ?? frame.project;
   const background =
-    painted === null || image.file !== null
+    painted === null || source.file !== null
       ? null
-      : containerBackgroundColor(painted, image.id);
+      : containerBackgroundColor(painted, source.id);
   const inputs = [
     image,
+    source,
     placement,
     state,
     frame.tokens,
@@ -232,8 +255,26 @@ function refreshNode(
   ];
   if (sameInputs(node.drawn, inputs)) return false;
   node.drawn = inputs;
-  updateNode(node, image, placement, state, frame.tokens, zoom, frame.filter, background);
+  updateNode(
+    node,
+    image,
+    source,
+    placement,
+    state,
+    frame.tokens,
+    zoom,
+    frame.filter,
+    background,
+  );
   return true;
+}
+
+/** The container whose image or background the node shows: the original, for a mirror. */
+function sourceOf(image: ProjectContainer, frame: ImageFrame): ProjectContainer {
+  const originalId = frame.mirrors?.get(image.id);
+  const from = frame.originals ?? frame.project;
+  if (originalId === undefined || from === null) return image;
+  return projectIndex(from).containers.get(originalId) ?? image;
 }
 
 /** Which group moved: the layer (new, swapped, rebuilt or reordered node) and/or the drag one. */
@@ -261,7 +302,8 @@ function titleRect(
   return {
     x: rect.x,
     y: rect.y + node.title.y(),
-    width: Math.min(node.title.getTextWidth(), rect.width),
+    // The mirror icon, before the text, is part of the name.
+    width: Math.min(node.title.x() + node.title.getTextWidth(), rect.width),
     height: node.title.height(),
   };
 }
@@ -274,9 +316,11 @@ function isClosed(bitmap: ImageBitmap): boolean {
   return bitmap.width === 0 && bitmap.height === 0;
 }
 
+/** `image` gives the box and the name; `source`, what is inside (they differ on a mirror). */
 function updateNode(
   node: ImageNode,
   image: ProjectContainer,
+  source: ProjectContainer,
   placement: Placement,
   state: DisplayImage<ImageBitmap> | undefined,
   tokens: CanvasTokens,
@@ -289,12 +333,25 @@ function updateNode(
   const box = { width: rect.width, height: rect.height };
   // Canvas filter: Containers turns on the whole container (bitmap or background, name and outline).
   const { containers } = filter;
-  if (isBackgroundContainer(image)) {
+  if (isBackgroundContainer(source)) {
     updateBackground(node, background, box, tokens, zoom, containers);
   } else {
-    updatePhoto(node, image, box, state, tokens, zoom, containers);
+    updatePhoto(node, source, box, state, tokens, zoom, containers);
   }
-  updateTitle(node, image, rect.width, tokens, zoom, containers);
+  const title = titleText(image, source);
+  updateTitle(node, image, title, rect.width, tokens, zoom, containers);
+  updateMark(node, image.name !== null && source !== image, tokens, zoom);
+}
+
+/** The name; without one, the file's, and for a mirror "Mirror of <its original>". */
+function titleText(image: ProjectContainer, source: ProjectContainer): string {
+  if (image.name !== null) return image.name;
+  if (source !== image) return t('canvas.mirrorTitle', { name: labelOf(source) });
+  return labelOf(image);
+}
+
+function labelOf(image: ProjectContainer): string {
+  return image.name ?? image.file ?? t('image.containerUntitled');
 }
 
 /**
@@ -381,10 +438,11 @@ function updatePhoto(
   });
 }
 
-/** Label with the image name (or the file's) right above it. */
+/** Label with `titleText` right above the image. */
 function updateTitle(
   node: ImageNode,
   image: ProjectContainer,
+  text: string,
   width: number,
   tokens: CanvasTokens,
   zoom: number,
@@ -398,7 +456,7 @@ function updateTitle(
   const { size, line, weight } = tokens.type.image;
   node.title.setAttrs({
     visible: true,
-    text: image.name ?? image.file ?? t('image.containerUntitled'),
+    text,
     x: 0,
     y: -(line + IMAGE_TITLE_GAP) / zoom,
     width,
@@ -413,4 +471,25 @@ function updateTitle(
     strokeWidth: (2 * HALO_WIDTH) / zoom,
     fillAfterStrokeEnabled: true,
   });
+}
+
+/** Shows the mirror icon on a named mirror and moves the text after it; hidden with the title. */
+function updateMark(
+  node: ImageNode,
+  namedMirror: boolean,
+  tokens: CanvasTokens,
+  zoom: number,
+): void {
+  if (!namedMirror || !node.title.visible()) {
+    node.mark?.visible(false);
+    return;
+  }
+  if (!node.mark) {
+    node.mark = createMirrorMark();
+    node.group.add(node.mark);
+  }
+  const side = tokens.type.image.line / zoom;
+  updateMirrorMark(node.mark, node.title.y(), side, zoom, tokens);
+  const offset = mirrorMarkOffset(tokens, zoom);
+  node.title.setAttrs({ x: offset, width: Math.max(0, node.title.width() - offset) });
 }

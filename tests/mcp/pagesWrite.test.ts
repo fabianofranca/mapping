@@ -369,6 +369,8 @@ describe('add_page, update_page and delete_page', () => {
       markings: 4,
       arrows: 2,
       annotations: 0,
+      mirrors: 0,
+      mirrorMarkings: 0,
     });
   });
 

@@ -10,6 +10,8 @@
 //   --runs <k>       runs k times and prints the median of each cell (default 1)
 //   --write <dir>    writes the project and the proposal into <dir> (created if missing), no browser
 //   --profile <dir>  with a run, also saves a CPU profile of each action (Chrome DevTools format) into <dir>
+//   --copias <k>     duplicates the first k screens beside their originals, with their markings and annotations
+//   --espelhos <k>   a mirror container beside each of the first k screens (compare with `--copias <k>`)
 // The project is `perfAppProject` (`scripts/perf/project.ts`): 14 MB, 12,100 markings, 100 containers on 5 pages and
 // 2,000 arrows. The proposal has 200 creations. A "long task" is what the `longtask` PerformanceObserver reports (50 ms
 // or more on the main thread). The page is driven with CSS locators only: `getByRole` scans the whole DOM in the page's
@@ -33,7 +35,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { chromium } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '../..');
-const { runs, write, profile } = parseArgs(process.argv.slice(2));
+const { runs, write, profile, copies, mirrors } = parseArgs(process.argv.slice(2));
 const FOLDER = 'perf-app';
 const PROPOSAL_CREATIONS = 200;
 const PAGES = ['PG1', 'PG2', 'PG3', 'PG4', 'PG5'];
@@ -59,7 +61,9 @@ try {
     }
     console.log(
       `\nperf:app — Chromium ${browser.version()}, window 1440×900, en-US, ms` +
-        (runs > 1 ? ` (median of ${runs} runs)` : ''),
+        (runs > 1 ? ` (median of ${runs} runs)` : '') +
+        (copies > 0 ? `, ${copies} screens copied` : '') +
+        (mirrors > 0 ? `, ${mirrors} screens mirrored` : ''),
     );
     console.table(medianRows(results));
   }
@@ -83,7 +87,7 @@ async function writeProject(dir) {
     pathToFileURL(join(tmp, 'project.mjs')).href
   );
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'mapping.json'), perfAppMappingJson());
+  writeFileSync(join(dir, 'mapping.json'), perfAppMappingJson(copies, mirrors));
   for (const file of perfLibraryFiles()) {
     const path = join(dir, file.path);
     mkdirSync(dirname(path), { recursive: true });
@@ -389,9 +393,9 @@ function medianRows(results) {
   });
 }
 
-/** Arguments: `--runs <k>`, `--write <dir>`, `--profile <dir>`. */
+/** Arguments: `--runs <k>`, `--write <dir>`, `--profile <dir>`, `--copias <k>`, `--espelhos <k>`. */
 function parseArgs(argv) {
-  const out = { runs: 1, write: null, profile: null };
+  const out = { runs: 1, write: null, profile: null, copies: 0, mirrors: 0 };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--runs') {
@@ -401,6 +405,15 @@ function parseArgs(argv) {
     } else if (arg === '--write') {
       out.write = argv[++i];
       if (!out.write) throw new Error('--write needs a folder');
+    } else if (arg === '--copias') {
+      const n = Number(argv[++i]);
+      if (!Number.isInteger(n) || n < 0) throw new Error('--copias needs an integer ≥ 0');
+      out.copies = n;
+    } else if (arg === '--espelhos') {
+      const n = Number(argv[++i]);
+      if (!Number.isInteger(n) || n < 0)
+        throw new Error('--espelhos needs an integer ≥ 0');
+      out.mirrors = n;
     } else if (arg === '--profile') {
       out.profile = argv[++i];
       if (!out.profile) throw new Error('--profile needs a folder');

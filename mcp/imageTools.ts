@@ -36,6 +36,7 @@ import type { ImageServer } from './imageServer';
 import type { Refs } from './items';
 import { resolveProjectFile, type Roots } from './paths';
 import { drawingImageResolver, drawingPhotoResolver } from './projects';
+import { mirrorOfField, shownContainer } from './mirrorViews';
 
 export type ImageMode = 'crop' | 'context';
 
@@ -256,7 +257,8 @@ export async function markingImage(
   const mode = options.mode ?? 'crop';
   const padding = options.padding ?? 0;
   const maxSize = options.maxSize ?? DEFAULT_MAX_SIZE;
-  const loaded = await loadImage(roots, refs, image);
+  const shown = shownContainer(refs.project, image);
+  const loaded = await loadImage(roots, refs, shown);
 
   const own = scaleRect(marking.rect, loaded);
   const region =
@@ -284,10 +286,11 @@ export async function markingImage(
 
   // Container without a file: paints the components' drawing (the same as `render_container`, with the
   // bundled font or the library's) in the region the output shows.
-  const bgContainer = isBackgroundContainer(image);
+  // A mirror is composed even over a file: its markings and the original's are drawings (decision 11).
+  const composed = shown !== image || isBackgroundContainer(image);
   let imageNotes: readonly string[] = [];
   let arrowsDrawn = 0;
-  if (bgContainer) {
+  if (composed) {
     ({ notes: imageNotes, arrows: arrowsDrawn } = await paintContainerDrawingsWithImages(
       loaded.raster,
       {
@@ -335,18 +338,18 @@ export async function markingImage(
     });
   }
 
-  const composed = compose(loaded.raster, region, outlines, maxSize);
+  const output = compose(loaded.raster, region, outlines, maxSize);
   const format = outputFormat(options.format, loaded.format);
-  const bytes = await encodeImage(composed.raster, format);
+  const bytes = await encodeImage(output.raster, format);
 
-  const markingOutline = mode === 'context' ? composed.outlines[0]! : null;
+  const markingOutline = mode === 'context' ? output.outlines[0]! : null;
   const markingInOutput =
     markingOutline?.output ??
     ((): PixelRect => {
-      const s = composed.scale;
+      const s = output.scale;
       return {
-        x: Math.round((own.x - composed.region.x) * s),
-        y: Math.round((own.y - composed.region.y) * s),
+        x: Math.round((own.x - output.region.x) * s),
+        y: Math.round((own.y - output.region.y) * s),
         width: Math.max(1, Math.round(own.width * s)),
         height: Math.max(1, Math.round(own.height * s)),
       };
@@ -362,7 +365,7 @@ export async function markingImage(
         background: image.background,
         resolvedBackground: containerBackgroundColor(refs.project, image.id),
       },
-      ...(bgContainer
+      ...(composed
         ? {
             drawing: 'rendered',
             arrows: arrowsDrawn,
@@ -371,11 +374,11 @@ export async function markingImage(
           }
         : {}),
       format,
-      width: composed.raster.width,
-      height: composed.raster.height,
-      scale: composed.scale,
+      width: output.raster.width,
+      height: output.raster.height,
+      scale: output.scale,
       // The region of the original image the output shows (image pixels; x = y = 0 on the whole image).
-      region: rectJson(composed.region),
+      region: rectJson(output.region),
       padding,
       // Where the marking ended up in the output (pixels of the returned image).
       markingInOutput: rectJson(markingInOutput),
@@ -393,7 +396,7 @@ export async function markingImage(
             ...(omitted > 0 ? { childrenNotOutlined: omitted } : {}),
           }
         : {}),
-      ...warningOf(sizeWarning(loaded, image), imageNotes),
+      ...warningOf(sizeWarning(loaded, shown), imageNotes),
       ...(await urlFields(images, bytes, format, refs.markingName(marking.id))),
     },
     image: { bytes, mimeType: MIME[format] },
@@ -408,7 +411,8 @@ export async function imageFile(
   options: ImageFileOptions,
   images: ImageServer | null = null,
 ): Promise<ImageResult> {
-  if (isBackgroundContainer(image)) {
+  const shown = shownContainer(refs.project, image);
+  if (isBackgroundContainer(shown)) {
     throw new ToolError(
       'container-without-file',
       'The container has no image file (background color only): use render_container to draw the screen, or get_marking_image for one marking.',
@@ -416,7 +420,7 @@ export async function imageFile(
     );
   }
   const maxSize = options.maxSize ?? DEFAULT_MAX_SIZE;
-  const loaded = await loadImage(roots, refs, image);
+  const loaded = await loadImage(roots, refs, shown);
   const { raster } = loaded;
   const target = fitSize(raster.width, raster.height, maxSize);
 
@@ -436,7 +440,8 @@ export async function imageFile(
   return {
     json: {
       ref: refs.ref('i', image.id),
-      file: image.file,
+      file: shown.file,
+      ...mirrorOfField(refs, image.id),
       format: same ? loaded.format : format,
       width: target.width,
       height: target.height,
@@ -444,12 +449,12 @@ export async function imageFile(
       originalHeight: raster.height,
       scale: target.scale,
       recoded: !same,
-      ...sizeWarning(loaded, image),
+      ...sizeWarning(loaded, shown),
       ...(await urlFields(
         images,
         bytes,
         same ? loaded.format : format,
-        image.file ?? '',
+        shown.file ?? '',
       )),
     },
     image: { bytes, mimeType: MIME[same ? loaded.format : format] },

@@ -13,6 +13,12 @@ import {
   deserialize,
   getAnnotationIssues,
   getBacklinks,
+  hasMirrors,
+  mirrorsOf,
+  setBackgroundContainer,
+  setContainerClass,
+  setContainerDensity,
+  setContainerDirection,
   itemsDeletionImpact,
   layoutAfterOperation,
   layoutChanged,
@@ -728,4 +734,59 @@ describe('arrows that go around the screens', () => {
       expectBelow(median(runs), AROUND_BUDGET_MS, 'arrows around screens');
     },
   );
+});
+
+// Mirrors (stage #5513, decision 21): a project without mirrors pays nothing. Every mirror path of an operation
+// starts from the index of `mirrorIndex.ts`, so what a project without mirrors adds to an edit is that lookup on
+// each new `containers` array. It is measured against the edits that reach it, interleaved, on 10,000 markings:
+// it may not add 5% to them (the ratio of the edits with it to the edits without it stays at 1.05 or under).
+describe('mirrors: a project of 10,000 markings without one (decision 21)', () => {
+  const large = buildLargeProject({ images: 20, markingsPerImage: 500 });
+  const project: Project = {
+    ...large,
+    containers: large.containers.map((c) => ({
+      ...c,
+      file: null,
+      background: '#FFFFFF',
+    })),
+  };
+  const ROUNDS = 250;
+
+  /** Four edits that reach a mirror path: 4 × `ROUNDS` = 1,000 operations. */
+  const edit = (p: Project, i: number): Project => {
+    const id = p.containers[i % p.containers.length]!.id;
+    let next = setContainerDensity(p, id, i % 2 ? 2 : 3);
+    next = setContainerDirection(next, id, i % 2 ? 'rtl' : 'ltr');
+    next = setContainerClass(next, id, 'device', i % 2 ? 'phone' : 'tablet');
+    const { width } = next.containers.find((c) => c.id === id)!;
+    return setBackgroundContainer(next, id, { width: width + 1 }, { settle: false });
+  };
+
+  /** What the four edits add without mirrors: the index of a new array and one lookup per edit. */
+  const lookups = (p: Project): number => {
+    let found = 0;
+    for (let k = 0; k < 4; k++) {
+      found += mirrorsOf({ containers: [...p.containers] }, p.containers[0]!.id).length;
+    }
+    return found;
+  };
+
+  budgetIt('1,000 operations cost at most 1.05× what they cost without mirrors', () => {
+    expect(project.markings).toHaveLength(10_000);
+    edit(project, 0);
+    lookups(project);
+    const edits: number[] = [];
+    const extra: number[] = [];
+    let p = project;
+    for (let i = 0; i < ROUNDS; i++) {
+      const before = p;
+      const run = time(() => edit(before, i));
+      p = run.value;
+      edits.push(run.ms);
+      extra.push(time(() => lookups(p)).ms);
+    }
+    expect(hasMirrors(p)).toBe(false);
+    const ratio = median(edits) / (median(edits) - median(extra));
+    expectBelow(ratio, 1.05, 'mirror ratio');
+  });
 });

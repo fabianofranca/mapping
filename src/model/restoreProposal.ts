@@ -1,3 +1,4 @@
+import { followOriginals } from './mirrorIndex';
 import { fileNameKey, uniqueImageFile } from './containers';
 import { isRecord } from './isRecord';
 import { packageDirOf } from './libraryPackage';
@@ -202,7 +203,11 @@ function alignImages(
   };
 
   return {
-    project: { ...snapshot, containers: snapshot.containers.map(resolve) },
+    // An original that keeps its current size carries its mirrors (v36).
+    project: followOriginals({
+      ...snapshot,
+      containers: snapshot.containers.map(resolve),
+    }),
     renamed,
     listed,
   };

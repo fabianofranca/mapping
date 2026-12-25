@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { selectionWithContents, type ItemRef, type ThreadAnchor } from '../model';
-import { selectItems } from '../store/ui';
+import { selectItems, showToast } from '../store/ui';
 import { SHORTCUT_LABELS, ariaKeys } from '../app/shortcuts';
 import {
   canWrapNow,
@@ -28,7 +28,9 @@ import {
   exportTargetIn,
 } from '../app/imageExport';
 import { CiteItem, CommentItem } from './CiteMenuItems';
-import { useEditor } from './EditorContext';
+import { useEditor, type EditorContextValue } from './EditorContext';
+import { containerErrorMessage } from './labels';
+import { navigateTo } from './pageNavigation';
 import { Button, IconButton } from './controls';
 import { keepFocusAfterAction } from './focus';
 import { Popover } from './Popover';
@@ -206,6 +208,42 @@ function itemPasteTarget(
   return undefined;
 }
 
+/** Creates a mirror of the container, selects it and brings it into view (stage #5513, decision 12). */
+function createMirrorOf(editor: EditorContextValue, originalId: string): void {
+  const result = editor.actions.createMirror(originalId);
+  if (!result.ok) {
+    showToast(editor.ui, containerErrorMessage(result.error));
+    return;
+  }
+  const id = result.value;
+  navigateTo(editor, { kind: 'container', id }, () => {
+    editor.ui.selection.value = { kind: 'image', id };
+  });
+}
+
+/** "Create mirror", beside Duplicate in a container's menu. */
+function CreateMirrorItem({
+  containerId,
+  close,
+}: {
+  readonly containerId: string;
+  readonly close: () => void;
+}) {
+  const editor = useEditor();
+  return (
+    <Button
+      role="menuitem"
+      disabled={editor.store.locked.value}
+      onClick={() => {
+        close();
+        createMirrorOf(editor, containerId);
+      }}
+    >
+      {t('mirror.create')}
+    </Button>
+  );
+}
+
 /** Copy, Paste and Duplicate of an item menu (decision 16), before Copy reference. */
 function ItemCopyItems({
   target,
@@ -247,6 +285,9 @@ function ItemCopyItems({
             {SHORTCUT_LABELS.duplicate}
           </kbd>
         </Button>
+      )}
+      {editing && target.kind === 'i' && (
+        <CreateMirrorItem containerId={target.id} close={close} />
       )}
     </>
   );

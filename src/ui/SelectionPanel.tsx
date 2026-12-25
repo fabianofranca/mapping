@@ -32,6 +32,7 @@ import { Icon } from './icons';
 import { ContainerClassField } from './ContainerClassField';
 import { ContainerDensityField } from './ContainerDensityField';
 import { ContainerDirectionField } from './ContainerDirectionField';
+import { ContainerMirrorSection } from './ContainerMirrorSection';
 import { ContainerDesignSection } from './ContainerDesignSection';
 import { ContainerVariantsSection } from './ContainerVariantsSection';
 import { ContainerDrawingModeField } from './ContainerDrawingModeField';
@@ -72,6 +73,9 @@ export function SelectionPanel({
   const { actions, review } = useEditor();
   const shown = review.derived.shownProject.value;
   const project = given === undefined ? shown : given;
+  // A mirror and its original may be on different pages: the project in view is cut to the open one.
+  const across = review.derived.shownAcrossPages.value;
+  const mirrorProject = across && project === shown ? across : project;
   const ext = useDetailsExtension();
   const deleteBlocked = usePrincipalOnly('delete', image ? [image.id] : []);
   const nameId = useId();
@@ -212,11 +216,14 @@ export function SelectionPanel({
               disabled={disabled}
             />
           ) : (
-            <OnlyChanged entityId={image.id} fields={['size']}>
-              <Property label={t('image.size')}>
-                <span class="props-text">{dimensions}</span>
-              </Property>
-            </OnlyChanged>
+            // A mirror has the original's size: nothing of its own to show (decision 13 of #5513).
+            image.mirrorOf === undefined && (
+              <OnlyChanged entityId={image.id} fields={['size']}>
+                <Property label={t('image.size')}>
+                  <span class="props-text">{dimensions}</span>
+                </Property>
+              </OnlyChanged>
+            )
           )}
           <OnlyChanged entityId={image.id} fields={['drawingMode']}>
             <ContainerDrawingModeField image={image} disabled={disabled} />
@@ -273,6 +280,7 @@ export function SelectionPanel({
         anchor={{ kind: 'container', id: image.id }}
         onOpenSettings={onOpenSettings}
       />
+      {mirrorProject && <ContainerMirrorSection project={mirrorProject} image={image} />}
       <ContainerDesignSection image={image} />
       <ContainerVariantsSection image={image} readOnly={structural} />
       <PerspectivesSection itemId={image.id} readOnly={structural} />

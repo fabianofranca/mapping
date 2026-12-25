@@ -12,6 +12,8 @@ import {
   toCanvasRect,
 } from './geometry';
 import { mayLieOutside } from './edgeRule';
+import { MIRROR_CODES } from './mirrorInvariants';
+import { repairMirrors } from './mirrorRepair';
 import { IMAGE_GAP } from './containers';
 import { DEFAULT_PAGE_NAME } from './migrations';
 import { withoutSlot } from './settleStructure';
@@ -114,6 +116,7 @@ const REPAIRABLE: ReadonlySet<InvariantCode> = new Set<InvariantCode>([
   'page-parent-mismatch',
   'arrow-cross-page',
   'layer-icon-on-spec',
+  ...MIRROR_CODES,
 ]);
 
 /**
@@ -156,7 +159,7 @@ const MAX_ROUNDS = 8;
  * (the only repair that deletes, and it is listed); a repeated page name → the repeated one gets
  * " (2)", " (3)"… It only makes the project valid: it does not settle (reading does:
  * `deserializeParsed` settles the repaired project when `unrepaired` is empty). What remains
- * after the repairs (`validateProject` again) is `unrepaired`.
+ * after the repairs (`validateProject` again) is `unrepaired`. Mirrors (v36): see `repairMirrors`.
  */
 export function repairProject(
   project: Project,
@@ -171,6 +174,13 @@ export function repairProject(
     if (!current.some(isRepairable)) break;
     p = repairLayerIcons(p, current, repaired);
     p = repairStyles(p, current, newId, repaired);
+    // Mirrors first, until settled: a marking is only clipped against the mirror's corrected size.
+    for (;;) {
+      const next = repairMirrors(p, current, repaired);
+      if (next === p) break;
+      p = next;
+      current = validateProject(p);
+    }
     p = repairRound(p, current, newId, repaired, pageName);
     current = validateProject(p);
   }

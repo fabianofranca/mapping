@@ -1,6 +1,6 @@
 # Navigation drawer
 
-Side navigation sheet. Modal covers the screen with a scrim; dismissible pushes the content and can be dismissed; permanent is always in view. Each destination is a `navigation-drawer-item` child marking, with `divider` and `text` markings between them.
+Side navigation sheet. Modal covers the screen with a scrim; dismissible pushes the content and can be dismissed; permanent is always in view. Each destination is a `navigation-drawer-item` child marking, with `divider` and `text` markings between them. The scrim of the modal one is the `scrim` type (`scrim.md`).
 
 Annotation type: `navigation-drawer` (Components layer).
 
@@ -96,7 +96,7 @@ The field chooses the resting look of a state for the selected destination; it d
 **Fields that change the drawing**
 
 - `headline` shows or hides the header; `composable` chooses the sheet's container (the modal one has the tinted container and its corners; the others have none).
-- `scrimColor` belongs to the `ModalNavigationDrawer`, which paints it over the screen content outside the sheet; the component draws only the sheet, so the field changes nothing in this drawing. `gesturesEnabled` is a parameter of the composable and is not drawn.
+- `scrimColor` belongs to the `ModalNavigationDrawer`, which paints it over the screen content outside the sheet; the component draws only the sheet, so the field changes nothing in this drawing. Mark the scrim with the `scrim` type, over a mirror of the screen (`scrim.md`). `gesturesEnabled` is a parameter of the composable and is not drawn.
 
 **What still differs from Compose**
 

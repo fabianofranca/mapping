@@ -49,7 +49,7 @@ export function asVersion22(spec: Spec): Spec {
   // B2 of #5493: some of the 35 fields were renamed after version 23 (`button.icon` is `contentIcon`): the 22 -> 23
   // steps still carry the version 22 key.
   const renames = (spec.migrations ?? [])
-    .filter((m) => m.from === 23 && m.to === 29)
+    .filter((m) => m.from === 23 && m.to === 30)
     .flatMap((m) => m.steps)
     .flatMap((x) => (x.op === 'rename-field' ? [x] : []));
   const compose = (type: string, field: string): Record<string, string> => {
@@ -170,7 +170,11 @@ export function asVersion22(spec: Spec): Spec {
     layers: layers.map((l) => ({
       ...l,
       annotationTypes: l.annotationTypes
-        .filter((t) => !t.id.endsWith('-navigation-bar-item') && !isItem(t.id))
+        // MI7 of #5513: nor did the scrim.
+        .filter(
+          (t) =>
+            !t.id.endsWith('-navigation-bar-item') && !isItem(t.id) && t.id !== 'scrim',
+        )
         .map((t) => oldIconType(withItems(t))),
     })),
     // a v22 spec cannot carry a migration beyond 22

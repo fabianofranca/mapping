@@ -171,6 +171,14 @@ export const containerSchema = z.object({
     .nullable()
     .optional()
     .transform((group) => (group == null || group === '' ? undefined : group)),
+  /** Mirror (v36): the id of the original container; `null` and `""` read as absent and are never written. */
+  mirrorOf: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((original) =>
+      original == null || original === '' ? undefined : original,
+    ),
 });
 
 export const markingSchema = z.object({

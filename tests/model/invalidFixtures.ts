@@ -8,6 +8,7 @@ import {
   type InvariantCode,
   type Marking,
   type Project,
+  type ProjectContainer,
 } from '../../src/model';
 import { cadastroProject } from './specFixtures';
 
@@ -126,6 +127,26 @@ const secondImage = (p: Project, at?: { x: number; y: number }): Project => {
   };
 };
 
+/** `I2`, a mirror of the first container, to its right, with `patch` on top. */
+const mirrorOfFirst = (p: Project, patch: Partial<ProjectContainer> = {}): Project => {
+  const first = p.containers[0] as ProjectContainer;
+  const mirror: ProjectContainer = {
+    ...first,
+    id: 'I2',
+    name: null,
+    file: null,
+    background: null,
+    parentId: null,
+    placement: {
+      ...first.placement,
+      x: right(imageCanvasRect(first, first.placement)) + 80,
+    },
+    mirrorOf: first.id,
+    ...patch,
+  };
+  return { ...p, containers: [...p.containers, mirror] };
+};
+
 export const INVALID_CASES: readonly InvalidCase[] = [
   // ---- Repairable ----
   {
@@ -208,6 +229,54 @@ export const INVALID_CASES: readonly InvalidCase[] = [
     repairable: true,
     // The second image starts at the same point as the first.
     build: (p) => secondImage(p, p.containers[0]?.placement),
+  },
+  {
+    name: 'mirror-missing',
+    code: 'mirror-missing',
+    repairable: true,
+    build: (p) => mirrorOfFirst(p, { mirrorOf: 'I9' }),
+  },
+  {
+    name: 'mirror-self',
+    code: 'mirror-self',
+    repairable: true,
+    build: (p) => mirrorOfFirst(p, { mirrorOf: 'I2' }),
+  },
+  {
+    name: 'mirror-of-mirror',
+    code: 'mirror-of-mirror',
+    repairable: true,
+    // I3 mirrors the mirror I2.
+    build: (p) => {
+      const one = mirrorOfFirst(p);
+      const second = one.containers[1] as ProjectContainer;
+      const x = right(imageCanvasRect(second, second.placement)) + 80;
+      const third = {
+        ...second,
+        id: 'I3',
+        placement: { ...second.placement, x },
+        mirrorOf: 'I2',
+      };
+      return { ...one, containers: [...one.containers, third] };
+    },
+  },
+  {
+    name: 'mirror-content',
+    code: 'mirror-content',
+    repairable: true,
+    build: (p) => mirrorOfFirst(p, { file: 'images/cadastro.png' }),
+  },
+  {
+    name: 'mirror-settings',
+    code: 'mirror-settings',
+    repairable: true,
+    build: (p) => mirrorOfFirst(p, { density: 2 }),
+  },
+  {
+    name: 'mirror-variant',
+    code: 'mirror-variant',
+    repairable: true,
+    build: (p) => mirrorOfFirst(p, { variantGroup: 'g' }),
   },
   // ---- Refused (without an unambiguous mechanical repair) ----
   {

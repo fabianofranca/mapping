@@ -120,6 +120,8 @@ const CONTAINER_ERRORS: Partial<Record<StoreErrorCode, TranslationKey>> = {
   'invalid-dimensions': 'container.error.size',
   'invalid-color': 'container.error.color',
   'rect-out-of-image': 'container.error.rect-out-of-image',
+  'mirror-follows-original': 'container.error.mirror-follows-original',
+  'mirror-variant': 'container.error.mirror-variant',
   locked: 'container.error.locked',
   reviewing: 'review.readOnly',
 };

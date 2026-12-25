@@ -111,6 +111,9 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
     'the page has content: say where it goes (`move_to`) or discard it (`discard: true`)',
   'variant-self': 'a container cannot be a variant of itself',
   'variant-already-linked': 'the containers are already variants of each other',
+  'mirror-follows-original':
+    "a mirror follows its original's image, background, size and settings: change the original",
+  'mirror-variant': 'a mirror cannot join a variant group',
   'invalid-arguments': 'the arguments are not valid for this operation',
   'spec-missing':
     'the copy uses a specialization type that the project no longer applies',
@@ -149,6 +152,8 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
 
 /** Hint about the next step for the model errors that have one. */
 export const MODEL_ERROR_HINTS: Readonly<Partial<Record<ModelErrorCode, string>>> = {
+  'mirror-follows-original':
+    'change the original: the mirror follows it (only its name, source, lock, marking color, placement and markings are its own)',
   'type-not-applicable':
     'choose a type whose `appliesTo` includes this item (marking or arrow) or use a free-form annotation in a layer without a specialization',
   'rect-too-small': RECT_TOO_SMALL_HINT,

@@ -8,9 +8,11 @@ import {
   PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION,
   PROPOSAL_WEIGHT_FILL_FORMAT_VERSION,
+  PROPOSAL_MIRRORS_FORMAT_VERSION,
   PROPOSAL_LAYER_ICONS_FORMAT_VERSION,
   PROPOSAL_STYLES_FORMAT_VERSION,
   usesChildLayout,
+  usesMirrors,
   usesWeightFill,
   type Change,
   type Proposal,
@@ -40,10 +42,11 @@ function keptLine(k: MergeKept): string {
   return `Kept as ours, not reviewable here: ${entity} ${k.id}${field}`;
 }
 
-/** 24 with a weight fill, 23 with a child's own layout, 22 with a layer icon (it includes the earlier ones), 20 with custom columns or tags, 18 with styles, else 16: the least version that can carry the conflicts. */
+/** 25 with a mirror container, 24 with a weight fill, 23 with a child's own layout, 22 with a layer icon (it includes the earlier ones), 20 with custom columns or tags, 18 with styles, else 16: the least version that can carry the conflicts. */
 function mergeVersionFor(
   conflicts: readonly Change[],
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
+  if (usesMirrors(conflicts)) return PROPOSAL_MIRRORS_FORMAT_VERSION;
   if (usesWeightFill(conflicts)) return PROPOSAL_WEIGHT_FILL_FORMAT_VERSION;
   if (usesChildLayout(conflicts)) return PROPOSAL_CHILD_LAYOUT_FORMAT_VERSION;
   if (usesLayerIcons(conflicts)) return PROPOSAL_LAYER_ICONS_FORMAT_VERSION;

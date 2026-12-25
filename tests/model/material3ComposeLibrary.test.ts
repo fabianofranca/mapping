@@ -86,7 +86,7 @@ const LAYERS: Record<string, string[]> = {
     ...['navigation-rail-item', 'wide-navigation-rail-item', 'short-navigation-bar'],
     ...['short-navigation-bar-item', 'navigation-drawer', 'navigation-drawer-item'],
     ...['tabs', 'tab', 'leading-icon-tab', 'bottom-app-bar'],
-    ...['carousel', 'carousel-item', 'pull-to-refresh', 'swipe-to-dismiss'],
+    ...['carousel', 'carousel-item', 'pull-to-refresh', 'swipe-to-dismiss', 'scrim'],
   ],
   flow: ['transition'],
 };
@@ -398,7 +398,7 @@ describe('Material 3 (Compose) library', () => {
         f.path.startsWith('docs/') &&
         !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
     );
-    expect(docs).toHaveLength(61);
+    expect(docs).toHaveLength(62);
     for (const doc of docs) {
       const body = text(doc.path);
       // the translation of the docs words it in three ways ("the container density converts [it] to", "the container's density")
@@ -409,12 +409,12 @@ describe('Material 3 (Compose) library', () => {
     }
   });
 
-  it('has 61 types in the layout, content, components and flow layers, in order', () => {
+  it('has 62 types in the layout, content, components and flow layers, in order', () => {
     expect(spec.layers.map((l) => l.id)).toEqual(Object.keys(LAYERS));
     for (const layer of spec.layers) {
       expect(layer.annotationTypes.map((t) => t.id)).toEqual(LAYERS[layer.id]);
     }
-    expect(types).toHaveLength(61);
+    expect(types).toHaveLength(62);
   });
 
   it('validates with no error or warning at the three levels', () => {
@@ -423,9 +423,9 @@ describe('Material 3 (Compose) library', () => {
     expect(report.ok).toBe(true);
     expect(report.summary).toMatchObject({
       level: 3,
-      types: 61,
-      components: 60,
-      docs: 63,
+      types: 62,
+      components: 61,
+      docs: 64,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
@@ -435,11 +435,11 @@ describe('Material 3 (Compose) library', () => {
     );
   }, 30_000);
 
-  it('is formatVersion 49, version 29, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 49, version 30, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
       formatVersion: 49,
       id: 'material3-compose',
-      version: 29,
+      version: 30,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -1135,10 +1135,10 @@ describe('Material 3 (Compose) library update with the numeric slider', () => {
       [4, 22],
       [5, 22],
       [22, 23], // versions 24 (the Scaffold column) and 25 (#5511) have no migration step of their own
-      [23, 29], // version 27 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
-      [24, 29],
-      [25, 29],
-      [26, 29], // version 26 (C1 of #5619) has no migration step of its own
+      [23, 30], // version 30 (B1 of #5493): weights move to the marking, `fill` → `fillMax*`, keys renamed
+      [24, 30],
+      [25, 30],
+      [26, 30], // version 26 (C1 of #5619) has no migration step of its own
     ]);
     const report = validateLibrary({ files, specPath: SPEC_FILE, previous });
     expect(report.errors).toEqual([]);
@@ -1766,7 +1766,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'navigation-rail',
       old: 'compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.',
-      neu: 'compose: the drawing has no scrim, and `ModalWideNavigationRail` draws only the sheet; mark the scrim as a separate marking.',
+      neu: 'compose: `ModalWideNavigationRail` draws only the sheet; mark its scrim as a `scrim` marking under it, over a mirror of the screen.',
     },
     {
       type: 'short-navigation-bar-item',
@@ -1776,7 +1776,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'navigation-drawer',
       old: "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
-      neu: 'compose: the drawing is only the sheet, without the scrim of `ModalNavigationDrawer`; mark the scrim as a separate marking.',
+      neu: 'compose: the drawing is only the sheet; mark the scrim of `ModalNavigationDrawer` as a `scrim` marking under it, over a mirror of the screen.',
     },
     {
       type: 'tabs',

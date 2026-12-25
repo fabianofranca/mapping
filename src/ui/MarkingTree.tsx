@@ -241,6 +241,7 @@ function imageParts(env: RowEnv, row: TreeRow, image: ProjectContainer): RowPart
         onContextMenu={(e) => env.openMenu(e, item)}
       >
         {row.removed && <Icon name="minus" />}
+        {image.mirrorOf !== undefined && <Icon name="mirror" />}
         <span class="tree-label">{name}</span>
       </button>
     ),

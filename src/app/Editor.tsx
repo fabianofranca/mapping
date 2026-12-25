@@ -2,6 +2,7 @@ import { useComputed } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { CanvasHost } from '../canvas/CanvasHost';
 import { t } from '../i18n';
+import type { Project } from '../model';
 import { BREAKPOINTS } from '../theme/breakpoints';
 import { collapseDetailsOnCompact } from '../store/toolWindows';
 import type { Selection } from '../store/ui';
@@ -103,6 +104,13 @@ function ReviewOrHistoryBar({
   );
 }
 
+/** No container on any page, and none, no marking and no arrow drawn on the open one. */
+function nothingToDraw(across: Project | null, drawn: Project | undefined): boolean {
+  return [across?.containers, drawn?.containers, drawn?.markings, drawn?.arrows].every(
+    (items) => (items?.length ?? 0) === 0,
+  );
+}
+
 /**
  * Exported for the render-count tests (tests/components/editorRenders.test.tsx)
  * and the narrow window ones (tests/components/narrowWindow.test.tsx).
@@ -136,15 +144,14 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
   const hasProject = useComputed(() => store.committed.value !== null);
   // The empty state belongs to the project in view: in the review's Proposed view, the "how it would look"
   // (a new import only has images in the preview; the notice cannot cover them). It leaves when the project
-  // has a container (on any page) or the open page has a marking or an arrow.
-  const emptyCanvas = useComputed(() => {
-    const onPage = review.derived.shownProject.value;
-    return (
-      (review.derived.shownAcrossPages.value?.containers.length ?? 0) === 0 &&
-      (onPage?.markings.length ?? 0) === 0 &&
-      (onPage?.arrows.length ?? 0) === 0
-    );
-  });
+  // has a container (on any page) or the open page has a marking or an arrow. In the review's Both view what
+  // leaves is drawn too (`shownTree`), so it counts as content.
+  const emptyCanvas = useComputed(() =>
+    nothingToDraw(
+      review.derived.shownAcrossPages.value,
+      review.derived.shownTree.value?.project,
+    ),
+  );
   const { busy } = notices;
 
   // Compact desktop (below 1200px): Details starts collapsed (B2). Only when opening the

@@ -1,5 +1,6 @@
 import { colorOverWhite, tokenKind, type TokenSelection } from './components/tokens';
 import { effectiveDrawingMode } from './drawingMode';
+import { mirrorSource } from './mirrorIndex';
 import { projectIndex } from './projectIndex';
 import { tokenTablesOf } from './projectTokens';
 import type { ContainerBackground, ContainerBackgroundToken, Project } from './types';
@@ -85,7 +86,9 @@ export function containerBackgroundColor(
   containerId: string,
   pinned?: TokenSelection,
 ): string | null {
-  const container = projectIndex(p).containers.get(containerId);
+  // A mirror shows the original's background, in settings equal to its own.
+  const container =
+    mirrorSource(p, containerId) ?? projectIndex(p).containers.get(containerId);
   if (container === undefined || container.background === null) return null;
   const mode = effectiveDrawingMode(p, containerId);
   const selection = pinned === undefined ? mode : { ...mode, ...pinned };

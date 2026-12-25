@@ -158,6 +158,10 @@ export interface QuickFrame {
 export interface RemovedGhost {
   readonly project: Project;
   readonly drawings: ComponentDrawings;
+  /** The removed mirrors (mirror id → original id), absent without any. */
+  readonly mirrors?: ReadonlyMap<string, string>;
+  /** The committed project, where the removed mirrors' originals are read from. */
+  readonly originals?: Project;
 }
 
 /** The markings that get a mention ring and the current person's color name (stage #4149, MN7). */
@@ -176,6 +180,12 @@ export interface Frame {
    * their own, so the frame compares equal.
    */
   readonly viewProject?: Project | null;
+  /**
+   * The mirror containers of `project` (mirror id → original id, stage #5513), and the project their
+   * originals are read from (the drawn one plus the originals outside it), as the person sees it. Absent without mirrors.
+   */
+  readonly mirrors?: ReadonlyMap<string, string> | undefined;
+  readonly originals?: Project | undefined;
   readonly readOnly: boolean;
   readonly bitmaps: ReadonlyMap<string, DisplayImage<ImageBitmap>>;
   readonly preview: ImagePreview | null;
@@ -294,9 +304,18 @@ export const IMAGE_KEYS = [
   'tokens',
   'locale',
   'filter',
+  'mirrors',
+  'originals',
 ] as const;
 /** What changes the components layer (the images' positions too, compared separately). */
-export const COMPONENT_KEYS = ['drawings', 'drawn', 'floating', 'tokens'] as const;
+export const COMPONENT_KEYS = [
+  'drawings',
+  'drawn',
+  'floating',
+  'tokens',
+  'mirrors',
+  'originals',
+] as const;
 /** What changes the arrows layer (the zoom, which changes the thickness, is compared separately). */
 export const ARROW_KEYS = [
   'arrows',
@@ -316,7 +335,7 @@ export const REMOVED_KEYS = [
   'filter',
 ] as const;
 /** What changes the quick-review ghost (besides the zoom scale, compared separately). */
-export const QUICK_KEYS = ['quickGhost', 'tokens', 'locale'] as const;
+export const QUICK_KEYS = ['quickGhost', 'mirrors', 'tokens', 'locale'] as const;
 /** What changes the overlays (selection, handles, draft, drop target). */
 export const OVERLAY_KEYS = [
   'project',

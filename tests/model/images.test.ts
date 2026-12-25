@@ -108,6 +108,8 @@ describe('images: cascade delete', () => {
       annotations: 3,
       arrows: 0,
       brokenRefs: 0,
+      mirrors: 0,
+      mirrorMarkings: 0,
     });
     const next = expectValid(removeContainer(p, 'I1'));
     expect(next.containers.map((i) => i.id)).toEqual(['I2']);

@@ -476,6 +476,8 @@ describe('itemsDeletionImpact', () => {
     lockedMarkings: 0,
     containersStay: 0,
     brokenRefs: 0,
+    mirrors: 0,
+    mirrorMarkings: 0,
   };
 
   it('nothing selected, or only nonexistent items: all zero', () => {

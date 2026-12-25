@@ -38,11 +38,11 @@ describe('R25.1 to R25.2: the material3-compose test library (fiel.mjs)', () => 
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 61, components: 60 });
+    expect(data['summary']).toMatchObject({ types: 62, components: 61 });
     const components = readdirSync(join(dir, 'components')).filter((f) =>
       f.endsWith('.json'),
     );
-    expect(components).toHaveLength(60);
+    expect(components).toHaveLength(61);
     for (const file of components) {
       // Version 27 (formatVersion 49): the components that use `fillMaxWidth` and the like are at formatVersion 5.
       // A4 of #5493: the navigation item components are at formatVersion 7.
@@ -99,7 +99,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(data['valid']).toBe(true);
     expect(errors).toEqual([]);
     expect(withoutFieldOnlyInCode(data['warnings'])).toEqual([]);
-    expect(data['summary']).toMatchObject({ types: 61, components: 60 });
+    expect(data['summary']).toMatchObject({ types: 62, components: 61 });
     const spec = readJson(join(dir, 'material3-compose.spec.json'));
     expect(spec['formatVersion']).toBe(49);
     expect(spec['tokens'].modes).toEqual(['light', 'dark']);
@@ -112,7 +112,7 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
     expect(card['formatVersion']).toBe(4);
     expect(card['template'].fill).toEqual({ $token: 'primary' });
     const others = readdirSync(join(dir, 'components')).filter((f) => f !== 'card.json');
-    expect(others).toHaveLength(59);
+    expect(others).toHaveLength(60);
   });
 
   it('R25.23 — validation refuses a missing token, a wrong-type one and tokens in an old version', async () => {
@@ -167,7 +167,9 @@ describe('R25.22 to R25.23: tokens (CF5)', () => {
       // Review: the outlined cases of the text fields `null` their 4 indicator params each, 8 more.
       // C4 (overlays): the slots, the `offset`/`caretShape` code and their `null`s add 9 more.
       // C4 (components): the `colors` code of the icon buttons and `arrangement` of the rail add 6 more.
-      6 +
+      // MI7 (#5556): the `scrim` type adds 5 version errors.
+      5 +
+        6 +
         9 +
         8 +
         7 +
@@ -363,7 +365,9 @@ describe('R25.43 to R25.44: screen, stroke.scale and structural (CF8)', () => {
       // Review: the outlined cases of the text fields `null` their 4 indicator params each, 8 more.
       // C4 (overlays): the slots, the `offset`/`caretShape` code and their `null`s add 9 more.
       // C4 (components): the `colors` code of the icon buttons and `arrangement` of the rail add 6 more.
-      6 +
+      // MI7 (#5556): the `scrim` type adds 5 version errors.
+      5 +
+        6 +
         9 +
         8 +
         7 +
