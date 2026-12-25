@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { ProjectContainer } from '../model';
+import { FollowsOriginalField } from './ContainerMirrorSection';
 import { Select } from './controls';
 import { useEditor } from './EditorContext';
 import { axisLabel, drawingModeLabel, listedAxes } from './drawingModes';
@@ -25,6 +26,9 @@ export function ContainerDrawingModeField({
   return (
     <>
       {[...axes].map(([axis, entries]) => {
+        if (image.mirrorOf !== undefined) {
+          return <FollowsOriginalField key={axis} label={axisLabel(axis)} />;
+        }
         const fixed = image.drawingMode?.[axis] ?? null;
         const undeclared = fixed !== null && !entries.includes(fixed);
         const id = `${image.id}-drawing-axis-${axis}`;

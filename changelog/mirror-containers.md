@@ -6,6 +6,8 @@
 - The canvas draws a mirror: the original's image or background and component drawings, live, under the mirror's own markings; a tap on the mirrored content selects the mirror, and a mirror without a name is titled "Mirror of <original>". The image export draws the composed screen.
 - MCP reads and drawing of a mirror: `get_container`, `get_project`, `get_tree`, `list_markings` and `get_code_hints` say which container it mirrors (`mirrorOf`; `mirrors` on an original), and `get_marking_image`, `get_container_file`, `render_*` and `audit_container` show the mirror composed with its original.
 - Proposing a mirror: `add_container` takes `mirrorOf` (the original, with only `name`, `source`, `page`, `beside` or `center` of its own). A proposal that creates or removes one is written at proposal `formatVersion` 25, the review shows "Mirror of: <name>", and a proposal that removes an original lists the removal of its mirrors.
+- "Create mirror" in a container's menu (Marking tree and canvas), beside Duplicate: the mirror is born to the right of the original with its scale, selected, in one undo entry; on a mirror it mirrors the same original.
+- A "Mirror" section in the Details: a mirror says what it mirrors and goes to the original, an original lists its mirrors. On a mirror the settings it takes from the original read "Follows the original", size, background and variant linking are not offered, and its Marking tree row carries the mirror icon. The delete dialogs (container, selection and page) say which mirrors and markings go away.
 
 ## Alterado
 

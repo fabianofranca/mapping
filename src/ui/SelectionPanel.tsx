@@ -32,6 +32,7 @@ import { Icon } from './icons';
 import { ContainerClassField } from './ContainerClassField';
 import { ContainerDensityField } from './ContainerDensityField';
 import { ContainerDirectionField } from './ContainerDirectionField';
+import { ContainerMirrorSection } from './ContainerMirrorSection';
 import { ContainerDesignSection } from './ContainerDesignSection';
 import { ContainerVariantsSection } from './ContainerVariantsSection';
 import { ContainerDrawingModeField } from './ContainerDrawingModeField';
@@ -212,11 +213,14 @@ export function SelectionPanel({
               disabled={disabled}
             />
           ) : (
-            <OnlyChanged entityId={image.id} fields={['size']}>
-              <Property label={t('image.size')}>
-                <span class="props-text">{dimensions}</span>
-              </Property>
-            </OnlyChanged>
+            // A mirror has the original's size: nothing of its own to show (decision 13 of #5513).
+            image.mirrorOf === undefined && (
+              <OnlyChanged entityId={image.id} fields={['size']}>
+                <Property label={t('image.size')}>
+                  <span class="props-text">{dimensions}</span>
+                </Property>
+              </OnlyChanged>
+            )
           )}
           <OnlyChanged entityId={image.id} fields={['drawingMode']}>
             <ContainerDrawingModeField image={image} disabled={disabled} />
@@ -273,6 +277,7 @@ export function SelectionPanel({
         anchor={{ kind: 'container', id: image.id }}
         onOpenSettings={onOpenSettings}
       />
+      {project && <ContainerMirrorSection project={project} image={image} />}
       <ContainerDesignSection image={image} />
       <ContainerVariantsSection image={image} readOnly={structural} />
       <PerspectivesSection itemId={image.id} readOnly={structural} />

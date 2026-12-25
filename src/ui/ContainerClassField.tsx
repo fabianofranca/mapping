@@ -10,6 +10,7 @@ import {
   type ProjectContainer,
   type SpecContainerClassSet,
 } from '../model';
+import { FollowsOriginalField } from './ContainerMirrorSection';
 import { Select } from './controls';
 import { useEditor } from './EditorContext';
 import { Property } from './PropertyGrid';
@@ -98,6 +99,9 @@ export function ContainerClassField({ image, disabled }: ContainerClassFieldProp
     <>
       {sets.map((set) => {
         const pick = chosen.get(set.id);
+        if (pick !== undefined && image.mirrorOf !== undefined) {
+          return <FollowsOriginalField key={set.id} label={pick.name} />;
+        }
         if (pick !== undefined) {
           return (
             <ChosenSetField key={set.id} image={image} set={pick} disabled={disabled} />

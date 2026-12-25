@@ -1385,6 +1385,16 @@ export const ptBR: Dictionary = {
   'marking.widthShort': 'L',
   'marking.heightShort': 'A',
   'marking.rectSummary': 'X {x} · Y {y} · {width} × {height} px',
+  'mirror.create': 'Criar espelho',
+  'mirror.section': 'Espelho',
+  'mirror.of': 'Espelho de: {name}',
+  'mirror.goToOriginal': 'Ir para o original',
+  'mirror.list': 'Espelhos',
+  'mirror.followsOriginal': 'Segue o original',
+  'mirror.deleteAlso':
+    '{mirrors} espelho(s) e {markings} marcação(ões) sobre eles também saem.',
+  'mirror.deletePageAlso':
+    'Excluir a página também exclui {mirrors} espelho(s) em outras páginas, com {markings} marcação(ões) sobre eles.',
   'image.section': 'Imagem',
   'image.file': 'Arquivo',
   'image.size': 'Tamanho',

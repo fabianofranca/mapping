@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { ProjectContainer } from '../model';
+import { FollowsOriginalField } from './ContainerMirrorSection';
 import { Button } from './controls';
 import { DensityControl } from './DensityControl';
 import { formatDensity } from './density';
@@ -33,6 +34,9 @@ export function ContainerDensityField({
   const [error, setError] = useState<string | null>(null);
   const current = image.density ?? 1;
   const suggestion = derived.densitySuggestions.value.get(image.id) ?? null;
+  if (image.mirrorOf !== undefined) {
+    return <FollowsOriginalField label={t('density.label')} />;
+  }
   const set = (density: number) => {
     setError(null);
     actions.setContainerDensity(image.id, density === 1 ? null : density);
