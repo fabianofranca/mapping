@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { createDrawingCache, type Project, type Rect } from '../model';
 import { t } from '../i18n';
 import { locale } from '../store/settings';
@@ -9,6 +9,7 @@ import { IconButton } from '../ui/controls';
 import { useEditor } from '../ui/EditorContext';
 import { personPhotosOf } from '../storage/personPhotos';
 import { PreviewController, type PreviewOutline } from './PreviewController';
+import { previewMirrors, type PreviewMirrors } from './previewMirrors';
 
 const NO_OUTLINES: readonly PreviewOutline[] = [];
 
@@ -30,16 +31,37 @@ export function PreviewHost(props: {
    */
   readonly interactive?: boolean;
 }) {
-  const { display, review, ui, session } = useEditor();
+  const { display, review, ui, session, store } = useEditor();
   const { components } = review;
   // The preview follows the drawing mode the person sees (stage #4347, decision 15): the project it
   // draws is `props.project` with the person's view over it, the same object without a view.
-  const project = withViewDrawingMode(props.project, ui.viewDrawingMode.value);
+  const mode = ui.viewDrawingMode.value;
+  const project = withViewDrawingMode(props.project, mode);
+  // A mirror's original is outside the cut: it is read from the committed or the proposed project.
+  const found = useMemo(
+    () =>
+      previewMirrors(props.project, props.itemId, () => [
+        store.committed.value,
+        review.derived.preview.value?.project,
+      ]),
+    // The sources are read when the cut changes: each cut is memoized by its own source.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [props.project, props.itemId],
+  );
+  const mirrored: PreviewMirrors | null = useMemo(
+    () => found && { ...found, project: withViewDrawingMode(found.project, mode) },
+    [found, mode],
+  );
   const ref = useRef<HTMLDivElement>(null);
   const controller = useRef<PreviewController | null>(null);
   const cache = useRef(createDrawingCache());
   const latest = useRef(props);
   latest.current = { ...props, project };
+  const latestMirrored = useRef(mirrored);
+  latestMirrored.current = mirrored;
+
+  /** The project the drawings are instantiated from. */
+  const paintedProject = () => latestMirrored.current?.project ?? latest.current.project;
 
   const drawingsOf = (project: Project) => {
     const catalog = components.catalog.peek();
@@ -62,8 +84,9 @@ export function PreviewHost(props: {
       container,
       project: latest.current.project,
       itemId: latest.current.itemId,
+      mirrored: latestMirrored.current,
       display,
-      drawings: drawingsOf(latest.current.project),
+      drawings: drawingsOf(paintedProject()),
       ...(latest.current.frame ? { frame: latest.current.frame } : {}),
       ...(latest.current.outlines ? { outlines: latest.current.outlines } : {}),
       ...(latest.current.interactive ? { interactive: true } : {}),
@@ -83,7 +106,7 @@ export function PreviewHost(props: {
         first = false;
         return;
       }
-      preview.update({ drawings: drawingsOf(latest.current.project) });
+      preview.update({ drawings: drawingsOf(paintedProject()) });
     });
     return () => {
       stop();
@@ -97,13 +120,14 @@ export function PreviewHost(props: {
     controller.current?.update({
       project,
       itemId: props.itemId,
-      drawings: drawingsOf(project),
+      mirrored,
+      drawings: drawingsOf(paintedProject()),
       // Always sent: a host reused for an item without them must not keep the last one's.
       frame: props.frame ?? null,
       outlines: props.outlines ?? NO_OUTLINES,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, props.itemId, props.frame, props.outlines]);
+  }, [project, mirrored, props.itemId, props.frame, props.outlines]);
 
   if (!props.interactive) return <div ref={ref} class="preview-host" />;
   return (

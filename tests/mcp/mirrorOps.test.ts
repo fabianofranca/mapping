@@ -232,6 +232,14 @@ describe('a mirror', () => {
     expect(saved.containers).toEqual([]);
   });
 
+  it('does not count a mirror that exists only in an open proposal', async () => {
+    const { name, a } = await setup(true);
+    const open = await propose(mcp, name, [{ op: 'add_container', mirrorOf: a }]);
+    expect(open.proposal).toBeDefined();
+    const result = await plan(name, [{ op: 'delete_container', container: a }]);
+    expect(result.summary.join('\n')).toContain('1 mirror(s) with 0 marking(s)');
+  });
+
   it('names the mirrors of other pages that go with a discarded page', async () => {
     const { name, dir, a, saved } = await setup(false);
     const first = saved.pages[0]!.id;

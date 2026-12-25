@@ -1,5 +1,7 @@
 import { signal } from '@preact/signals';
+import { render } from '@testing-library/preact';
 import Konva from 'konva/lib/Core';
+import { h } from 'preact';
 import {
   afterAll,
   afterEach,
@@ -11,6 +13,7 @@ import {
   vi,
 } from 'vitest';
 import { CanvasController } from '../../src/canvas/CanvasController';
+import { MIRROR_PATHS } from '../../src/canvas/mirrorGlyph';
 import type { Frame, InteractionState } from '../../src/canvas/frame';
 import type { ImageRenderer } from '../../src/canvas/renderers/images';
 import type { MarkingRenderer } from '../../src/canvas/renderers/markings';
@@ -43,6 +46,7 @@ import { createEditorUi } from '../../src/store/ui';
 import { propose } from '../model/proposalFixtures';
 import { openHarness } from '../store/proposalHarness';
 import { componentSources, editorFor, installFakeCanvas } from './harness';
+import { Icon } from '../../src/ui/icons';
 
 // Mirror containers on the canvas (stage #5513): a mirror shows its original's image or background and
 // component drawings live, with its own markings on top.
@@ -261,6 +265,39 @@ describe('CanvasController: mirrors', () => {
     flush();
     expect(title('MR')).toBe('Mine');
     controller.destroy();
+  });
+
+  it('a named mirror shows the mirror icon before its name, and only it does', () => {
+    const { controller, internals, actions } = setup();
+    const icon = (id: string) =>
+      internals.images.node(id)?.group.findOne<Konva.Group>('.container-title-mirror');
+    // Unnamed mirrors read "Mirror of …" instead; the originals have nothing.
+    expect(icon('MR')?.visible() ?? false).toBe(false);
+    actions.renameContainer('MR', 'Mine');
+    actions.renameContainer('B1', 'Home');
+    flush();
+    const title = internals.images.node('MR')!.title;
+    const mark = icon('MR')!;
+    expect(mark.visible()).toBe(true);
+    expect(mark.x()).toBe(0);
+    expect(title.x()).toBeGreaterThan(0);
+    expect(mark.find('Path').at(-1)?.getAttr('stroke')).toBe(title.fill());
+    // The clickable name area holds the icon too.
+    const rect = internals.images.titleRects().get('MR')!;
+    expect(rect.x).toBe(internals.images.node('MR')!.group.x());
+    expect(rect.width).toBeCloseTo(title.x() + title.getTextWidth());
+    expect(icon('B1')).toBeUndefined();
+    actions.renameContainer('MR', null);
+    flush();
+    expect(mark.visible()).toBe(false);
+    expect(title.x()).toBe(0);
+    controller.destroy();
+  });
+
+  it("draws the icon set's mirror glyph", () => {
+    const { container } = render(h(Icon, { name: 'mirror' }));
+    const paths = [...container.querySelectorAll('path')].map((n) => n.getAttribute('d'));
+    expect(MIRROR_PATHS).toEqual(paths);
   });
 
   it('dragging the original or the mirror moves only the dragged one', () => {

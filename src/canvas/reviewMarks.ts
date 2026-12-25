@@ -73,6 +73,8 @@ export interface ReviewShape {
   readonly rect: Rect;
   readonly name: string | null;
   readonly badges: readonly ReviewBadge[];
+  /** A named mirror: its title carries the `mirror` icon, and the struck name goes after it. */
+  readonly mirrorMark?: boolean;
   /** The container a marking lives in (`null`: the canvas, or an image); for the label margin (RV3). */
   readonly containerId?: string | null;
 }
@@ -284,6 +286,7 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
           rect: { x: 0, y: 0, width: image.width, height: image.height },
           name: image.name ?? image.file,
           badges: badgesOf('removed', conflict, isInvalid),
+          ...(image.mirrorOf != null && image.name !== null ? { mirrorMark: true } : {}),
         });
         continue;
       }

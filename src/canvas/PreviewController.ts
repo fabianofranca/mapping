@@ -25,6 +25,8 @@ import {
 import type { PackageImages } from '../storage/packageImages';
 import { personPhotoKey } from './components/mentionAvatar';
 import type { PersonPhotos } from '../storage/personPhotos';
+import type { Mirrors } from './components/mirrorDrawing';
+import type { PreviewMirrors } from './previewMirrors';
 import { cancelFrame, FILTER_ALL, requestFrame, visibleArea, type Frame } from './frame';
 import { frameViewport, previewSelection, previewViewport } from './previewFrame';
 import { ArrowRenderer } from './renderers/arrows';
@@ -55,6 +57,8 @@ export interface PreviewControllerOptions {
   readonly container: HTMLElement;
   /** Already cut to the root group (`refPreviewProject(p, itemId)`). */
   readonly project: Project;
+  /** What the mirrors of `project` are painted from (`previewMirrors`); absent without mirrors. */
+  readonly mirrored?: PreviewMirrors | null;
   /** Marking, container or arrow to frame and highlight. */
   readonly itemId: string;
   /** Shared bitmaps: the preview only asks for the cut project's files (`ensure`), never `retain`. */
@@ -84,6 +88,7 @@ const NO_ITEMS: readonly SelectionItem[] = [];
 const NO_INCOMPLETE: ReadonlySet<string> = new Set();
 const NO_PLACEMENTS_FRAME: readonly never[] = [];
 const NO_OUTLINES: readonly PreviewOutline[] = [];
+const NO_MIRRORS: Mirrors = new Map();
 
 function sameRect(a: Rect | null, b: Rect | null): boolean {
   if (a === null || b === null) return a === b;
@@ -99,6 +104,7 @@ export class PreviewController {
   /** Keys of the package images that finished since the last frame. */
   private readonly changedPackageKeys = new Set<string>();
   private project: Project;
+  private mirrored: PreviewMirrors | null | undefined;
   private itemId: string;
   private drawings: ComponentDrawings;
   private frameRect: Rect | null;
@@ -146,6 +152,7 @@ export class PreviewController {
     this.packageImages = options.packageImages ?? null;
     this.personPhotos = options.personPhotos ?? null;
     this.project = options.project;
+    this.mirrored = options.mirrored;
     this.itemId = options.itemId;
     this.drawings = options.drawings;
     this.frameRect = options.frame ?? null;
@@ -243,7 +250,9 @@ export class PreviewController {
   }
 
   update(
-    next: Partial<Pick<PreviewControllerOptions, 'project' | 'itemId' | 'drawings'>> & {
+    next: Partial<
+      Pick<PreviewControllerOptions, 'project' | 'itemId' | 'drawings' | 'mirrored'>
+    > & {
       /** `null` goes back to framing the item. */
       readonly frame?: Rect | null;
       readonly outlines?: readonly PreviewOutline[];
@@ -253,6 +262,7 @@ export class PreviewController {
     const keep = this.keepsViewport(next);
     if (next.project !== undefined) this.project = next.project;
     if (next.itemId !== undefined) this.itemId = next.itemId;
+    if (next.mirrored !== undefined) this.mirrored = next.mirrored;
     if (next.drawings !== undefined) this.drawings = next.drawings;
     if (next.frame !== undefined) this.frameRect = next.frame;
     if (next.outlines !== undefined) this.outlines = next.outlines;
@@ -400,9 +410,14 @@ export class PreviewController {
 
   /** The cut project's bitmaps start loading (the shared display keeps them; nothing is retained here). */
   private ensureBitmaps(): void {
-    for (const image of this.project.containers) {
+    for (const image of this.paintedProject().containers) {
       if (image.file !== null) this.display.ensure(image.file);
     }
+  }
+
+  /** The cut project, plus the mirrored originals it does not hold: what is painted. */
+  private paintedProject(): Project {
+    return this.mirrored?.project ?? this.project;
   }
 
   private observeSize(): () => void {
@@ -435,13 +450,14 @@ export class PreviewController {
     const project = this.project;
     const selection =
       this.outlines.length > 0 ? null : previewSelection(project, this.itemId);
-    const containers = projectIndex(project).containers;
+    const painted = this.paintedProject();
+    const containers = projectIndex(painted).containers;
     const visibility = fullVisibility(project);
     const drawn = new Set(
       drawnIds(this.drawings, containers, showComponentsOnPhotos.peek(), new Set()),
     );
-    for (const id of structuralMarkingIds(project)) drawn.add(id);
-    const floating = new Set(project.markings.filter((m) => m.floating).map((m) => m.id));
+    for (const id of structuralMarkingIds(painted)) drawn.add(id);
+    const floating = new Set(painted.markings.filter((m) => m.floating).map((m) => m.id));
     this.derived = {
       visibility,
       drawn,
@@ -457,6 +473,8 @@ export class PreviewController {
     const derived = this.derive();
     return {
       project: this.project,
+      mirrors: this.mirrored?.mirrors,
+      originals: this.mirrored?.project,
       readOnly: true,
       bitmaps: this.display.images.peek(),
       preview: null,
@@ -508,7 +526,9 @@ export class PreviewController {
     const placements = this.images.render(frame);
     this.rebuildOnThemeChange(frame);
     const area = visibleArea(size, v);
-    const { drawn, floating } = frame;
+    const { drawn, floating, mirrors = NO_MIRRORS } = frame;
+    this.componentLayer.setMirrors(mirrors);
+    this.floatingLayer.setMirrors(mirrors);
     this.componentLayer.render(
       frame.drawings,
       (d) => drawn.has(d.markingId) && !floating.has(d.markingId),

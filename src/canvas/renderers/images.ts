@@ -19,6 +19,7 @@ import type { DisplayImage } from '../../store/displayImages';
 import type { CanvasFilterFrame, Frame } from '../frame';
 import type { CanvasTokens } from '../theme';
 import { HALO_WIDTH, fontStyle, sameInputs } from './metrics';
+import { createMirrorMark, mirrorMarkOffset, updateMirrorMark } from './mirrorMark';
 
 /**
  * The bitmap node. `isClosed` only acts when a node receives a bitmap; the display closes a bitmap on a
@@ -49,6 +50,8 @@ export interface ImageNode {
   readonly label: KonvaText;
   /** Image name, as a label above it. */
   readonly title: KonvaText;
+  /** The `mirror` icon before the title; only a named mirror gets it. */
+  mark?: Konva.Group;
   /** Inputs of the last `updateNode`: equal, the node is already right. */
   drawn: readonly unknown[] | null;
 }
@@ -299,7 +302,8 @@ function titleRect(
   return {
     x: rect.x,
     y: rect.y + node.title.y(),
-    width: Math.min(node.title.getTextWidth(), rect.width),
+    // The mirror icon, before the text, is part of the name.
+    width: Math.min(node.title.x() + node.title.getTextWidth(), rect.width),
     height: node.title.height(),
   };
 }
@@ -336,6 +340,7 @@ function updateNode(
   }
   const title = titleText(image, source);
   updateTitle(node, image, title, rect.width, tokens, zoom, containers);
+  updateMark(node, image.name !== null && source !== image, tokens, zoom);
 }
 
 /** The name; without one, the file's, and for a mirror "Mirror of <its original>". */
@@ -466,4 +471,25 @@ function updateTitle(
     strokeWidth: (2 * HALO_WIDTH) / zoom,
     fillAfterStrokeEnabled: true,
   });
+}
+
+/** Shows the mirror icon on a named mirror and moves the text after it; hidden with the title. */
+function updateMark(
+  node: ImageNode,
+  namedMirror: boolean,
+  tokens: CanvasTokens,
+  zoom: number,
+): void {
+  if (!namedMirror || !node.title.visible()) {
+    node.mark?.visible(false);
+    return;
+  }
+  if (!node.mark) {
+    node.mark = createMirrorMark();
+    node.group.add(node.mark);
+  }
+  const side = tokens.type.image.line / zoom;
+  updateMirrorMark(node.mark, node.title.y(), side, zoom, tokens);
+  const offset = mirrorMarkOffset(tokens, zoom);
+  node.title.setAttrs({ x: offset, width: Math.max(0, node.title.width() - offset) });
 }

@@ -158,6 +158,10 @@ export interface QuickFrame {
 export interface RemovedGhost {
   readonly project: Project;
   readonly drawings: ComponentDrawings;
+  /** The removed mirrors (mirror id → original id), absent without any. */
+  readonly mirrors?: ReadonlyMap<string, string>;
+  /** The committed project, where the removed mirrors' originals are read from. */
+  readonly originals?: Project;
 }
 
 /** The markings that get a mention ring and the current person's color name (stage #4149, MN7). */
@@ -331,7 +335,7 @@ export const REMOVED_KEYS = [
   'filter',
 ] as const;
 /** What changes the quick-review ghost (besides the zoom scale, compared separately). */
-export const QUICK_KEYS = ['quickGhost', 'tokens', 'locale'] as const;
+export const QUICK_KEYS = ['quickGhost', 'mirrors', 'tokens', 'locale'] as const;
 /** What changes the overlays (selection, handles, draft, drop target). */
 export const OVERLAY_KEYS = [
   'project',

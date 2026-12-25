@@ -13,3 +13,7 @@
 ## Alterado
 
 - `npm run perf:canvas` and `npm run perf:app` take `--copias <k>`: the first k screens duplicated beside their originals, with their markings and annotations, and `--espelhos <k>` puts a mirror beside each of the first k screens, to compare the two.
+
+## Corrigido
+
+- In the proposal review's "Both" view, the empty-canvas notice no longer covers the containers the proposal removes.

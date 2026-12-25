@@ -2,7 +2,7 @@
 // removed containers (their image or background) and the component drawings of the live removed
 // markings, both read from the committed project, since the "how it would look" no longer has
 // them. Pure function over the review marks and the committed project; the renderer draws it.
-import { projectIndex, type ComponentDrawings, type Project } from '../model';
+import { hasMirrors, projectIndex, type ComponentDrawings, type Project } from '../model';
 import type { RemovedGhost } from './frame';
 import type { ReviewCanvas } from './reviewMarks';
 
@@ -33,7 +33,22 @@ export function removedGhostOf(
       markings: [],
     },
     drawings: removedDrawings,
+    ...mirrorsAmong(committed, containerIds),
   };
+}
+
+/** A removed mirror shows its original's image or background, read from the committed project. */
+function mirrorsAmong(
+  committed: Project,
+  removed: ReadonlySet<string>,
+): Pick<RemovedGhost, 'mirrors' | 'originals'> {
+  if (!hasMirrors(committed)) return {};
+  const mirrors = new Map(
+    committed.containers.flatMap((c) =>
+      c.mirrorOf != null && removed.has(c.id) ? [[c.id, c.mirrorOf] as const] : [],
+    ),
+  );
+  return mirrors.size === 0 ? {} : { mirrors, originals: committed };
 }
 
 /** Ids of the removed markings whose faded drawing shows: those not inside a removed container. */

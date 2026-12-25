@@ -83,6 +83,8 @@ export class RemovedGhostRenderer {
     }
     const own = this.images.render({
       project: ghost.project,
+      mirrors: ghost.mirrors,
+      originals: ghost.originals,
       preview: null,
       bitmaps: frame.bitmaps,
       tokens,
