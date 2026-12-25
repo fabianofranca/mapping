@@ -1,6 +1,6 @@
 # Bottom sheet
 
-Sheet that slides up from the bottom of the screen. Modal covers the screen with a scrim and is dismissed; standard stays beside the content.
+Sheet that slides up from the bottom of the screen. Modal covers the screen with a scrim and is dismissed; standard stays beside the content. The scrim of the modal one is the `scrim` type (`scrim.md`).
 
 Annotation type: `bottom-sheet` (Components layer).
 
@@ -98,7 +98,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - The sheet content is free-form (`ColumnScope.() -> Unit`; the `content` slot takes it as child markings): the title, its spacing and the bottom one are not constants of the composable. The drawing uses 16 on the sides of the title (the `ListItemStartPadding`), 8 on top and 16 at the bottom, and 16 of breathing room below the list in place of `contentWindowInsets` (the system bar), which are drawing conventions and not code values.
 - The top corners are the list `[corner-extra-large, corner-extra-large, 0, 0]` (the radius list accepts `$token` per item), so they follow the token if the specialization changes.
 - The standard's shadow is the two level 1 ones (point at 30% and ambient at 15%, through the tokens `elevation-1-point` and `elevation-1-ambient`); Compose's tonal one is drawn only through `tonalElevation` and `sheetTonalElevation` (see the fields that change the drawing). At 1 dp they barely show at the top of the sheet.
-- The drawing is the open, static state: no `scrim` (the 32% `scrim` film, from the composable), no dragging, no collapsed, partial and hidden states (the `CornerNone` shape of `DockedMinimizedContainerShape` is not drawn), no handle tooltip (`DragHandleWithTooltip`), no animation and no system inset.
+- The drawing is the open, static state: no `scrim` (the 32% film that the composable draws around the sheet: mark it with the `scrim` type under the sheet, over a mirror of the screen, see `scrim.md`), no dragging, no collapsed, partial and hidden states (the `CornerNone` shape of `DockedMinimizedContainerShape` is not drawn), no handle tooltip (`DragHandleWithTooltip`), no animation and no system inset.
 - The expanded state of the standard sheet is not drawn: it is always the collapsed one. To see all the content, draw it as `ModalBottomSheet` or raise `sheetPeekHeight`.
 
 - `SheetBottomTokens.kt` defines `FocusIndicatorColor` (line 32), but the type has no `interaction`: the focus ring is not drawn.

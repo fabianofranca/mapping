@@ -6,6 +6,7 @@
 - The canvas draws a mirror: the original's image or background and component drawings, live, under the mirror's own markings; a tap on the mirrored content selects the mirror, and a mirror without a name is titled "Mirror of <original>". The image export draws the composed screen.
 - MCP reads and drawing of a mirror: `get_container`, `get_project`, `get_tree`, `list_markings` and `get_code_hints` say which container it mirrors (`mirrorOf`; `mirrors` on an original), and `get_marking_image`, `get_container_file`, `render_*` show the mirror composed with its original; `audit_container` measures only the mirror's own markings, over the original's background.
 - Proposing a mirror: `add_container` takes `mirrorOf` (the original, with only `name`, `source`, `page`, `beside` or `center` of its own). A proposal that creates or removes one is written at proposal `formatVersion` 25, the review shows "Mirror of: <name>", and a proposal that removes an original lists the removal of its mirrors.
+- Material 3 (Compose): the `scrim` type, the film at 32% of the scrim color that dims the screen behind a modal, marked over a mirror of the base screen; its notes say where the scrim lives in Compose.
 
 ## Alterado
 
